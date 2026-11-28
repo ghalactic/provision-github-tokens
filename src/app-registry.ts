@@ -158,6 +158,11 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
 
       for (const [, instReg] of issuers) {
         const { installation, repos } = instReg;
+
+        if (installationAccount(installation) !== request.tokenDec.account) {
+          continue;
+        }
+
         const appReg = appRegForInstReg(instReg);
 
         if (tokenHasRole) {
@@ -166,6 +171,7 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
           for (const role of appReg.issuer.roles) {
             if (role === request.tokenDec.as) {
               appHasRole = true;
+
               break;
             }
           }
@@ -190,21 +196,12 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
         if (permMatchCount !== tokenPerms.length) continue;
 
         if (installation.repository_selection === "all") {
-          if (installationAccount(installation) === request.tokenDec.account) {
-            found.push(instReg);
-          }
+          found.push(instReg);
 
           continue;
         }
 
-        for (const repo of repos) {
-          if (
-            repo.owner.login === request.tokenDec.account &&
-            tokenRepos[repo.name]
-          ) {
-            ++repoMatchCount;
-          }
-        }
+        for (const repo of repos) if (tokenRepos[repo.name]) ++repoMatchCount;
 
         if (repoMatchCount !== request.repos.length) continue;
 
