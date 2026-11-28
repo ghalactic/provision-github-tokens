@@ -70,12 +70,12 @@ it("discovers installations with access to all repos", async () => {
     Discovered 1 installation of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
@@ -123,12 +123,12 @@ it("discovers installations with access to selected repos", async () => {
     Discovered 1 installation of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
@@ -175,12 +175,12 @@ it("discovers installations with access to no repos", async () => {
     Discovered 1 installation of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [],
   });
@@ -224,12 +224,12 @@ it("discovers installations with no permissions", async () => {
     Discovered 1 installation of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
@@ -297,21 +297,21 @@ it("discovers installations with roles", async () => {
     Discovered 2 installations of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: ["role-a"] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
-  expect(appRegistry.apps.get(appB.id)).toEqual({
+  expect(appRegistry.apps[appB.id]).toEqual({
     issuer: { enabled: true, roles: ["role-b", "role-c"] },
     provisioner: { enabled: false },
     app: appB,
   });
-  expect(appRegistry.installations.get(appBInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appBInstallationA.id]).toEqual({
     installation: appBInstallationA,
     repos: [repoA, repoB],
   });
@@ -355,12 +355,12 @@ it("discovers provisioner-only installations", async () => {
     Discovered 1 installation of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: false, roles: [] },
     provisioner: { enabled: true },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
@@ -412,16 +412,16 @@ it("discovers multiple installations of an app", async () => {
     Discovered 2 installations of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA],
   });
-  expect(appRegistry.installations.get(appAInstallationB.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationB.id]).toEqual({
     installation: appAInstallationB,
     repos: [repoB],
   });
@@ -491,21 +491,21 @@ it("discovers multiple apps", async () => {
     Discovered 2 installations of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: true },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
-  expect(appRegistry.apps.get(appB.id)).toEqual({
+  expect(appRegistry.apps[appB.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: true },
     app: appB,
   });
-  expect(appRegistry.installations.get(appBInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appBInstallationA.id]).toEqual({
     installation: appBInstallationA,
     repos: [repoA, repoB],
   });
@@ -569,13 +569,13 @@ it("skips apps with incorrect credentials", async () => {
     Discovered 1 installation of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toBeUndefined();
-  expect(appRegistry.apps.get(appB.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toBeUndefined();
+  expect(appRegistry.apps[appB.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appB,
   });
-  expect(appRegistry.installations.get(appBInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appBInstallationA.id]).toEqual({
     installation: appBInstallationA,
     repos: [repoA, repoB],
   });
@@ -637,13 +637,13 @@ it("skips non-existent apps", async () => {
     Discovered 1 installation of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appX.id)).toBeUndefined();
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appX.id]).toBeUndefined();
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
@@ -735,22 +735,22 @@ it("reports unexpected HTTP statuses", async () => {
     Discovered 2 installations of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
-  expect(appRegistry.apps.get(appB.id)).toBeUndefined();
-  expect(appRegistry.apps.get(appC.id)).toEqual({
+  expect(appRegistry.apps[appB.id]).toBeUndefined();
+  expect(appRegistry.apps[appC.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appC,
   });
-  expect(appRegistry.installations.get(appCInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appCInstallationA.id]).toEqual({
     installation: appCInstallationA,
     repos: [repoA, repoB],
   });
@@ -837,22 +837,22 @@ it("skips apps when discovery throws", async () => {
     Discovered 2 installations of 2 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
-  expect(appRegistry.apps.get(appB.id)).toBeUndefined();
-  expect(appRegistry.apps.get(appC.id)).toEqual({
+  expect(appRegistry.apps[appB.id]).toBeUndefined();
+  expect(appRegistry.apps[appC.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appC,
   });
-  expect(appRegistry.installations.get(appCInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appCInstallationA.id]).toEqual({
     installation: appCInstallationA,
     repos: [repoA, repoB],
   });
@@ -919,17 +919,17 @@ it("skips installations when discovery throws", async () => {
     Discovered 2 installations of 1 app
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA],
   });
-  expect(appRegistry.installations.get(appAInstallationB.id)).toBeUndefined();
-  expect(appRegistry.installations.get(appAInstallationC.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationB.id]).toBeUndefined();
+  expect(appRegistry.installations[appAInstallationC.id]).toEqual({
     installation: appAInstallationC,
     repos: [repoC],
   });
@@ -1014,22 +1014,22 @@ it("skips apps when they're fully disabled", async () => {
     Discovered 2 installations of 3 apps
     "
   `);
-  expect(appRegistry.apps.get(appA.id)).toEqual({
+  expect(appRegistry.apps[appA.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appA,
   });
-  expect(appRegistry.installations.get(appAInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
     installation: appAInstallationA,
     repos: [repoA, repoB],
   });
-  expect(appRegistry.apps.get(appB.id)).toBeUndefined();
-  expect(appRegistry.apps.get(appC.id)).toEqual({
+  expect(appRegistry.apps[appB.id]).toBeUndefined();
+  expect(appRegistry.apps[appC.id]).toEqual({
     issuer: { enabled: true, roles: [] },
     provisioner: { enabled: false },
     app: appC,
   });
-  expect(appRegistry.installations.get(appCInstallationA.id)).toEqual({
+  expect(appRegistry.installations[appCInstallationA.id]).toEqual({
     installation: appCInstallationA,
     repos: [repoA, repoB],
   });

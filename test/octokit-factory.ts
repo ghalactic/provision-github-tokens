@@ -15,7 +15,7 @@ export function createTestOctokitFactory(appRegistry: TestAppRegistry): {
   findProvisionerOctokit: FindProvisionerOctokit;
 } {
   const octokitFactory = createOctokitFactory();
-  const appsInput = [...appRegistry.apps.values()].map((reg) => ({
+  const appsInput = Object.values(appRegistry.apps).map((reg) => ({
     appId: reg.app.id,
     privateKey: reg.app.privateKey,
     issuer: reg.issuer,

@@ -60334,13 +60334,15 @@ function effectivePermissions(permissions) {
 
 // src/app-registry.ts
 function createAppRegistry(repoRegistry) {
-  const apps = /* @__PURE__ */ new Map();
-  const appsByInstallation = /* @__PURE__ */ new Map();
-  const installations = /* @__PURE__ */ new Map();
-  const issuers = /* @__PURE__ */ new Map();
+  const apps = {};
+  const accountsByInstallation = {};
+  const appsByInstallation = {};
+  const installations = {};
+  const issuers = {};
   const issuerAccounts = /* @__PURE__ */ new Set();
   const issuerRepos = /* @__PURE__ */ new Set();
-  const provisioners = /* @__PURE__ */ new Map();
+  const provisioners = {};
+  const provisionersByRepo = {};
   const provisionerAccounts = /* @__PURE__ */ new Set();
   const provisionerRepos = /* @__PURE__ */ new Set();
   return {
@@ -60350,28 +60352,33 @@ function createAppRegistry(repoRegistry) {
       return provisioners;
     },
     registerApp: (registration) => {
-      apps.set(registration.app.id, registration);
+      apps[registration.app.id] = registration;
     },
     registerInstallation: (registration) => {
-      const appReg = apps.get(registration.installation.app_id);
+      const appReg = apps[registration.installation.app_id];
       if (!appReg) {
         throw new Error(
           `App ${registration.installation.app_id} not registered`
         );
       }
       const account = installationAccount(registration.installation);
-      installations.set(registration.installation.id, registration);
-      appsByInstallation.set(registration, appReg);
+      installations[registration.installation.id] = registration;
+      appsByInstallation[registration.installation.id] = appReg;
+      accountsByInstallation[registration.installation.id] = account;
       for (const r2 of registration.repos) repoRegistry.register(r2);
       if (appReg.issuer.enabled) {
-        issuers.set(registration.installation.id, registration);
+        issuers[registration.installation.id] = registration;
         issuerAccounts.add(account);
         for (const r2 of registration.repos) issuerRepos.add(r2.full_name);
       }
       if (appReg.provisioner.enabled) {
-        provisioners.set(registration.installation.id, registration);
+        provisioners[registration.installation.id] = registration;
         provisionerAccounts.add(account);
-        for (const r2 of registration.repos) provisionerRepos.add(r2.full_name);
+        for (const r2 of registration.repos) {
+          const repoKey = `${r2.owner.login}/${r2.name}`;
+          provisionerRepos.add(r2.full_name);
+          (provisionersByRepo[repoKey] ??= /* @__PURE__ */ new Set()).add(registration);
+        }
       }
     },
     resolveIssuerAccounts: (patterns) => {
@@ -60415,9 +60422,10 @@ function createAppRegistry(repoRegistry) {
         {}
       ) : {};
       const found = [];
-      for (const [, instReg] of issuers) {
+      for (const installationId in issuers) {
+        const instReg = issuers[installationId];
         const { installation, repos } = instReg;
-        if (installationAccount(installation) !== request2.tokenDec.account) {
+        if (accountsByInstallation[installationId] !== request2.tokenDec.account) {
           continue;
         }
         const appReg = appRegForInstReg(instReg);
@@ -60460,29 +60468,20 @@ function createAppRegistry(repoRegistry) {
   };
   function findProvisionersForAccount(account) {
     const found = [];
-    for (const [, instReg] of provisioners) {
-      const { installation } = instReg;
-      if (installationAccount(installation) === account.account) {
+    for (const installationId in provisioners) {
+      const instReg = provisioners[installationId];
+      if (accountsByInstallation[installationId] === account.account) {
         found.push(instReg);
       }
     }
     return found;
   }
   function findProvisionersForRepo(repo) {
-    const found = [];
-    for (const [, instReg] of provisioners) {
-      const { repos } = instReg;
-      for (const r2 of repos) {
-        if (r2.owner.login === repo.account && r2.name === repo.repo) {
-          found.push(instReg);
-          break;
-        }
-      }
-    }
-    return found;
+    const found = provisionersByRepo[`${repo.account}/${repo.repo}`];
+    return found ? Array.from(found) : [];
   }
   function appRegForInstReg(instReg) {
-    const appReg = appsByInstallation.get(instReg);
+    const appReg = appsByInstallation[instReg.installation.id];
     if (!appReg) {
       throw new Error(
         `Invariant violation: App ${instReg.installation.app_id} not registered`
@@ -74136,7 +74135,8 @@ async function readRequester(octokit, requester) {
 }
 function requestersForDiscovery(appRegistry) {
   const found = /* @__PURE__ */ new Map();
-  for (const [, { repos }] of appRegistry.provisioners) {
+  for (const installationId in appRegistry.provisioners) {
+    const { repos } = appRegistry.provisioners[installationId];
     for (const repo of repos) {
       const requester = createRepoRef(repo.owner.login, repo.name);
       const repoName = repoRefToString(requester);

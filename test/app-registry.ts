@@ -13,7 +13,7 @@ export type TestAppRegistration = Omit<AppRegistration, "app"> & {
 };
 
 export type TestAppRegistry = Omit<AppRegistry, "apps"> & {
-  readonly apps: Map<number, TestAppRegistration>;
+  readonly apps: Record<number, TestAppRegistration>;
 };
 
 export function createTestAppRegistry(
