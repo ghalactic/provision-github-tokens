@@ -189,7 +189,9 @@ async function readRequester(
 function requestersForDiscovery(appRegistry: AppRegistry): RepoReference[] {
   const found = new Map<string, RepoReference>();
 
-  for (const [, { repos }] of appRegistry.provisioners) {
+  for (const installationId in appRegistry.provisioners) {
+    const { repos } = appRegistry.provisioners[installationId];
+
     for (const repo of repos) {
       const requester = createRepoRef(repo.owner.login, repo.name);
       const repoName = repoRefToString(requester);

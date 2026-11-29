@@ -62,6 +62,47 @@ it("finds provisioners for repos", () => {
   ).toEqual([appBInstallationA, appCInstallationA]);
 });
 
+it("doesn't mix up repos with the same name in different accounts", () => {
+  const [[orgA, [repoA]], [orgB, [repoB]]] = createTestInstallationAccounts(
+    ["Organization", 100, "org-a", ["repo-a"]],
+    ["Organization", 200, "org-b", ["repo-a"]],
+  );
+  const appA: AppRegistration = {
+    app: createTestApp("App A"),
+    issuer: { enabled: false, roles: [] },
+    provisioner: { enabled: true },
+  };
+  const appAInstallationA: InstallationRegistration = {
+    installation: createTestInstallation(111, appA.app, orgA, "selected"),
+    repos: [repoA],
+  };
+  const appB: AppRegistration = {
+    app: createTestApp("App B"),
+    issuer: { enabled: false, roles: [] },
+    provisioner: { enabled: true },
+  };
+  const appBInstallationB: InstallationRegistration = {
+    installation: createTestInstallation(211, appB.app, orgB, "selected"),
+    repos: [repoB],
+  };
+
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  appRegistry.registerApp(appA);
+  appRegistry.registerInstallation(appAInstallationA);
+  appRegistry.registerApp(appB);
+  appRegistry.registerInstallation(appBInstallationB);
+
+  expect(
+    appRegistry.findProvisionersForRepo({ account: "org-a", repo: "repo-a" }),
+  ).toEqual([appAInstallationA]);
+  expect(
+    appRegistry.findProvisionersForRepo({ account: "org-b", repo: "repo-a" }),
+  ).toEqual([appBInstallationB]);
+  expect(
+    appRegistry.findProvisionersForRepo({ account: "org-c", repo: "repo-a" }),
+  ).toHaveLength(0);
+});
+
 it("doesn't find provisioners from non-provisioner apps", () => {
   const [[orgA, [repoA]]] = createTestInstallationAccounts([
     "Organization",

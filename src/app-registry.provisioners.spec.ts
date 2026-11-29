@@ -53,10 +53,8 @@ it("has all of the provisioners", () => {
   appRegistry.registerApp(appC);
   appRegistry.registerInstallation(appCInstallationA);
 
-  expect(appRegistry.provisioners).toEqual(
-    new Map([
-      [appAInstallationA.installation.id, appAInstallationA],
-      [appCInstallationA.installation.id, appCInstallationA],
-    ]),
-  );
+  expect(appRegistry.provisioners).toEqual({
+    [appAInstallationA.installation.id]: appAInstallationA,
+    [appCInstallationA.installation.id]: appCInstallationA,
+  });
 });
