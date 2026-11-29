@@ -9,6 +9,7 @@ import {
   type AppRegistration,
   type InstallationRegistration,
 } from "./app-registry.js";
+import { createRepoRef } from "./github-reference.js";
 import { createRepoRegistry } from "./repo-registry.js";
 
 it("finds issuers for all repos in an account with one permission", () => {
@@ -32,16 +33,19 @@ it("finds issuers for all repos in an account with one permission", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: "all",
-        permissions: { contents: "write" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: "all",
+      permissions: { contents: "write" },
+      role: "role-a",
+    }),
+  ).toEqual([appAInstallationA]);
+  expect(
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, "repo-a")],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toEqual([appAInstallationA]);
 });
@@ -68,16 +72,11 @@ it("finds issuers for one selected repo with one permission", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoA.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoA.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoA.name)],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toEqual([appAInstallationA]);
 });
@@ -107,16 +106,14 @@ it("finds issuers for multiple selected repos with multiple permissions", () => 
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoA.name, repoB.name],
-        permissions: { contents: "write", metadata: "read" },
-      },
-      repos: [repoA.name, repoB.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [
+        createRepoRef(orgA.login, repoA.name),
+        createRepoRef(orgA.login, repoB.name),
+      ],
+      permissions: { contents: "write", metadata: "read" },
+      role: "role-a",
     }),
   ).toEqual([appAInstallationA]);
 });
@@ -142,16 +139,11 @@ it("finds issuers for no repos", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [],
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { metadata: "read" },
+      role: "role-a",
     }),
   ).toEqual([appAInstallationA]);
 });
@@ -176,16 +168,11 @@ it("doesn't find account-only issuers from another account", () => {
   appRegistry.registerInstallation(appAInstallationB);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [],
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { metadata: "read" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -218,16 +205,11 @@ it.each([
     appRegistry.registerInstallation(appAInstallationA);
 
     expect(
-      appRegistry.findIssuersForRequest({
-        consumer: { account: "account-x" },
-        tokenDec: {
-          shared: false,
-          as: "role-a",
-          account: orgA.login,
-          repos: [repoA.name],
-          permissions: { repository_projects: want },
-        },
-        repos: [repoA.name],
+      appRegistry.findIssuers({
+        account: orgA.login,
+        repos: [createRepoRef(orgA.login, repoA.name)],
+        permissions: { repository_projects: want },
+        role: "role-a",
       }),
     ).toEqual([appAInstallationA]);
   },
@@ -258,55 +240,31 @@ it("finds issuers for the correct account when there are multiple installations"
   appRegistry.registerInstallation(appAInstallationB);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: "all",
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: "all",
+      permissions: { metadata: "read" },
     }),
   ).toEqual([appAInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: [],
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { metadata: "read" },
     }),
   ).toEqual([appAInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgB.login,
-        repos: "all",
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgB.login,
       repos: "all",
+      permissions: { metadata: "read" },
     }),
   ).toEqual([appAInstallationB]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgB.login,
-        repos: [],
-        permissions: { metadata: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgB.login,
       repos: [],
+      permissions: { metadata: "read" },
     }),
   ).toEqual([appAInstallationB]);
 });
@@ -363,68 +321,43 @@ it("finds issuers by role", () => {
   appRegistry.registerInstallation(appDInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoA.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoA.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoA.name)],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toEqual([appBInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoB.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoB.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoB.name)],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toEqual([appBInstallationA, appDInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoC.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoC.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoC.name)],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toEqual([appDInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-b",
-        account: orgA.login,
-        repos: [repoA.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoA.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoA.name)],
+      permissions: { contents: "write" },
+      role: "role-b",
     }),
   ).toEqual([appCInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-b",
-        account: orgA.login,
-        repos: [repoD.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoD.name],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, repoD.name)],
+      permissions: { contents: "write" },
+      role: "role-b",
     }),
   ).toEqual([appDInstallationA]);
 });
@@ -464,29 +397,17 @@ it("finds issuers for read access when the role is undefined", () => {
   appRegistry.registerInstallation(appBInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: [],
-        permissions: { contents: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { contents: "read" },
     }),
   ).toEqual([appAInstallationA, appBInstallationA]);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: [],
-        permissions: { repository_projects: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { repository_projects: "read" },
     }),
   ).toEqual([appBInstallationA]);
 });
@@ -515,29 +436,17 @@ it("doesn't find issuers for write or admin access when the role is undefined", 
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: [],
-        permissions: { contents: "write" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { contents: "write" },
     }),
   ).toHaveLength(0);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: [],
-        permissions: { repository_projects: "admin" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: { repository_projects: "admin" },
     }),
   ).toHaveLength(0);
 });
@@ -564,16 +473,11 @@ it("doesn't find issuers when it can't access all repos in an account", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: "all",
-        permissions: { contents: "write" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: "all",
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -600,16 +504,11 @@ it("doesn't find issuers for an unknown account", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: "account-x",
-        repos: [repoA.name],
-        permissions: { contents: "write" },
-      },
-      repos: [repoA.name],
+    appRegistry.findIssuers({
+      account: "account-x",
+      repos: [createRepoRef("account-x", repoA.name)],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -636,16 +535,11 @@ it("doesn't find issuers for an unknown repo", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: ["repo-x"],
-        permissions: { contents: "write" },
-      },
-      repos: ["repo-x"],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, "repo-x")],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -672,16 +566,14 @@ it("doesn't find issuers that can't access all requested repos", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [repoA.name, "repo-x"],
-        permissions: { contents: "write" },
-      },
-      repos: [repoA.name, "repo-x"],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [
+        createRepoRef(orgA.login, repoA.name),
+        createRepoRef(orgA.login, "repo-x"),
+      ],
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -707,16 +599,11 @@ it("doesn't find issuers that don't have all permissions", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: ["repo-a"],
-        permissions: { contents: "write", metadata: "read" },
-      },
-      repos: ["repo-a"],
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: [createRepoRef(orgA.login, "repo-a")],
+      permissions: { contents: "write", metadata: "read" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });
@@ -748,16 +635,11 @@ it.each([
     appRegistry.registerInstallation(appAInstallationA);
 
     expect(
-      appRegistry.findIssuersForRequest({
-        consumer: { account: "account-x" },
-        tokenDec: {
-          shared: false,
-          as: "role-a",
-          account: orgA.login,
-          repos: ["repo-a"],
-          permissions: { repository_projects: want },
-        },
-        repos: ["repo-a"],
+      appRegistry.findIssuers({
+        account: orgA.login,
+        repos: [createRepoRef(orgA.login, "repo-a")],
+        permissions: { repository_projects: want },
+        role: "role-a",
       }),
     ).toHaveLength(0);
   },
@@ -784,18 +666,57 @@ it("doesn't find issuers for no permissions", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: [],
-        permissions: {},
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: [],
+      permissions: {},
+      role: "role-a",
     }),
   ).toHaveLength(0);
+});
+
+it("excludes suspended installations", () => {
+  const [[orgA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+  ]);
+  const appA: AppRegistration = {
+    app: createTestApp("App A", { contents: "write" }),
+    issuer: { enabled: true, roles: ["role-a"] },
+    provisioner: { enabled: false },
+  };
+  const appAInstallationA: InstallationRegistration = {
+    installation: createTestInstallation(111, appA.app, orgA, "all"),
+    repos: [],
+  };
+  const appB: AppRegistration = {
+    app: createTestApp("App B", { contents: "write" }),
+    issuer: { enabled: true, roles: ["role-a"] },
+    provisioner: { enabled: false },
+  };
+  const appBInstallationA: InstallationRegistration = {
+    installation: {
+      ...createTestInstallation(121, appB.app, orgA, "all"),
+      suspended_at: "2001-02-03T04:05:06Z",
+    },
+    repos: [],
+  };
+
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  appRegistry.registerApp(appA);
+  appRegistry.registerInstallation(appAInstallationA);
+  appRegistry.registerApp(appB);
+  appRegistry.registerInstallation(appBInstallationA);
+
+  expect(
+    appRegistry.findIssuers({
+      account: orgA.login,
+      repos: "all",
+      permissions: { contents: "write" },
+      role: "role-a",
+    }),
+  ).toEqual([appAInstallationA]);
 });
 
 it("doesn't find issuers from non-issuer apps", () => {
@@ -819,29 +740,18 @@ it("doesn't find issuers from non-issuer apps", () => {
   appRegistry.registerInstallation(appAInstallationA);
 
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: undefined,
-        account: orgA.login,
-        repos: "all",
-        permissions: { contents: "read" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: "all",
+      permissions: { contents: "read" },
     }),
   ).toHaveLength(0);
   expect(
-    appRegistry.findIssuersForRequest({
-      consumer: { account: "account-x" },
-      tokenDec: {
-        shared: false,
-        as: "role-a",
-        account: orgA.login,
-        repos: "all",
-        permissions: { contents: "write" },
-      },
+    appRegistry.findIssuers({
+      account: orgA.login,
       repos: "all",
+      permissions: { contents: "write" },
+      role: "role-a",
     }),
   ).toHaveLength(0);
 });

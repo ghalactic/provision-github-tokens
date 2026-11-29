@@ -2,7 +2,7 @@
 
 |    | Requester                               | Secret                  | Targets                   | Reason                  |
 | :- | :-------------------------------------- | :---------------------- | :------------------------ | :---------------------- |
-| ❌  | [account-x/repo-x][gh/account-x/repo-x] | `SECRET_NO_PROVISIONER` | [account-a][gh/account-a] | No suitable provisioner |
+| ❌  | [account-x/repo-x][gh/account-x/repo-x] | `SECRET_NO_PROVISIONER` | [account-a][gh/account-a] | No eligible provisioner |
 
 [gh/account-a]: https://github.example.com/account-a
 

@@ -1,4 +1,4 @@
-import { debug, info, warning } from "@actions/core";
+import { debug, info, error as logError, warning } from "@actions/core";
 import { RequestError } from "@octokit/request-error";
 import type { AppRegistry } from "./app-registry.js";
 import { compareRef } from "./compare-ref.js";
@@ -14,6 +14,7 @@ import { pluralize } from "./pluralize.js";
 import type { FindProvisionerOctokit } from "./provisioner-octokit.js";
 import { tryEach } from "./try-each.js";
 import type { RequesterConfig } from "./type/requester-config.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 const CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
 
@@ -34,6 +35,16 @@ export async function discoverRequesters(
 
   for (const requester of requestersForDiscovery(appRegistry)) {
     const repoName = repoRefToString(requester);
+    const candidates = findProvisionerOctokit({
+      target: requester,
+      permissions: workPermissionsFor("requesterConfig"),
+    });
+
+    if (candidates.length < 1) {
+      logError(`No provisioner can read the requester config for ${repoName}`);
+
+      continue;
+    }
 
     const result = await tryEach(
       async (candidate) => readRequester(candidate.octokit, requester),
@@ -52,7 +63,7 @@ export async function discoverRequesters(
 
         return true;
       },
-      findProvisionerOctokit(requester),
+      candidates,
     );
 
     if (result.type === "FAILED") {

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#MISE description="Fetch the GitHub App permissions for the pinned API version"
+#MISE depends=["deps"]
+#MISE sources=["script/fetch-app-permissions.ts", "src/github-api-version.ts"]
+#MISE outputs=["out/github-app-permissions.json"]
+
+node script/fetch-app-permissions.ts

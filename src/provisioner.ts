@@ -29,6 +29,7 @@ import type {
   TokenCreationCreatedResult,
   TokenCreationResult,
 } from "./type/token-creation-result.js";
+import { secretWriteUnit, workPermissionsFor } from "./work-permissions.js";
 
 export type Provisioner = (
   tokens: Map<TokenAuthResult, TokenCreationResult>,
@@ -132,7 +133,10 @@ export function createProvisioner(
     name: string,
     requestTarget: ProvisionRequestTarget,
   ): Promise<ProvisionResult> {
-    const candidates = findProvisionerOctokit(requestTarget.target);
+    const candidates = findProvisionerOctokit({
+      target: requestTarget.target,
+      permissions: workPermissionsFor(secretWriteUnit(requestTarget)),
+    });
 
     if (candidates.length < 1) return { type: "NO_PROVISIONER" };
 

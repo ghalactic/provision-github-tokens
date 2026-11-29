@@ -122,7 +122,7 @@ export function createTextTokenCreationExplainer(): TokenCreationResultExplainer
       }
 
       case "NO_ISSUER":
-        return [`  ${FAIL_ICON} No suitable issuer`];
+        return [`  ${FAIL_ICON} No eligible issuer`];
     }
   }
 

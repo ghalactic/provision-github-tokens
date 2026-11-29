@@ -55,8 +55,14 @@ it("can find octokit instances for provisioners", () => {
     appsInput,
   );
 
-  const actualA = findProvisionerOctokit({ account: "account-a" });
-  const actualB = findProvisionerOctokit({ account: "account-a" });
+  const actualA = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: { contents: "read" },
+  });
+  const actualB = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: { contents: "read" },
+  });
 
   expect(actualA).toHaveLength(1);
   expect(actualA[0].octokit).toBeInstanceOf(Octokit);
@@ -106,7 +112,10 @@ it("returns an empty list if no matching installation is found", () => {
     appsInput,
   );
 
-  const actualA = findProvisionerOctokit({ account: "account-b" });
+  const actualA = findProvisionerOctokit({
+    target: { account: "account-b" },
+    permissions: { contents: "read" },
+  });
 
   expect(actualA).toEqual([]);
 });

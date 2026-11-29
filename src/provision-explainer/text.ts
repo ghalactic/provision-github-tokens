@@ -93,7 +93,7 @@ export function createTextProvisionExplainer(): ProvisionResultExplainer<string>
 
       case "NO_PROVISIONER":
         return (
-          `\n  ${FAIL_ICON} No suitable provisioner ` +
+          `\n  ${FAIL_ICON} No eligible provisioner ` +
           `for ${subject}${visibility}`
         );
 

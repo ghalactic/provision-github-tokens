@@ -47,6 +47,7 @@ import type { AccountSecretSelectedRepos } from "./provision-request.js";
 import { createProvisioner } from "./provisioner.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -67,7 +68,7 @@ it("handles secrets with no targets to provision to", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -138,7 +139,7 @@ it("doesn't provision secrets when provisioning isn't allowed", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -219,7 +220,7 @@ it("doesn't provision secrets when the token wasn't created", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write", secrets: "write", environments: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -380,7 +381,7 @@ it("doesn't provision secrets when the token wasn't created", async () => {
   ).toMatchFileSnapshot(join(fixturesPath, "no-token/a.md"));
 });
 
-it("doesn't provision secrets when no suitable provisioners are found", async () => {
+it("doesn't provision secrets when no eligible provisioners are found", async () => {
   const [[accountA, [repoA], [[envA]]]] = createTestInstallationAccounts([
     "Organization",
     100,
@@ -389,7 +390,7 @@ it("doesn't provision secrets when no suitable provisioners are found", async ()
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -457,7 +458,7 @@ it("doesn't provision secrets when no suitable provisioners are found", async ()
     Secret #1:
 
     ❌ Secret SECRET_A wasn't provisioned for repo account-a/repo-a:
-      ❌ No suitable provisioner for GitHub Actions secret in account-x
+      ❌ No eligible provisioner for GitHub Actions secret in account-x
         ❌ Would've been readable by private repos
 
     "
@@ -465,6 +466,83 @@ it("doesn't provision secrets when no suitable provisioners are found", async ()
   await expect(
     toMarkdown(toMdast(resultA, targetResultsA)),
   ).toMatchFileSnapshot(join(fixturesPath, "no-provisioner/a.md"));
+});
+
+it("doesn't provision when only a provisioner without the permission can reach the target", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "account-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { organization_secrets: "write" },
+    [[accountA, "selected"]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+  const encryptSecret = vi.fn(createEncryptSecret());
+
+  const provisionSecrets = createProvisioner(
+    findProvisionerOctokit,
+    encryptSecret,
+  );
+
+  const tokenAuthResult = createTestTokenAuthResult();
+  const tokenResults = new Map([
+    [
+      tokenAuthResult,
+      createTestTokenCreationCreatedResult({
+        token: { token: "<token-a>", expires_at: "2001-02-03T04:05:06Z" },
+      }),
+    ],
+  ]);
+
+  const target = createTestRepoProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "repo-a",
+    "private",
+  );
+  const targetResult = createTestProvisionAuthTargetResult({
+    target,
+    tokenAuthResult,
+  });
+
+  const [[, targetResults]] = await provisionSecrets(tokenResults, [
+    {
+      request: createTestProvisionRequest({
+        secretDec: createTestSecretDec({
+          github: { repos: { "account-a/repo-a": { actions: true } } },
+        }),
+        to: [target],
+      }),
+      results: [targetResult],
+      isMissingTargets: false,
+      isAllowed: true,
+    },
+  ]);
+
+  expect(targetResults.get(targetResult)).toEqual({ type: "NO_PROVISIONER" });
+  expect(encryptSecret).not.toHaveBeenCalled();
+  expect(__getRepoSecrets("account-a", "repo-a")).toBeUndefined();
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 947161494 installation 2133206579 because it's missing permissions {"secrets":"write"}
+
+    Secret #1:
+
+    ❌ Secret SECRET_A wasn't provisioned for repo account-a/repo-a:
+      ❌ No eligible provisioner for GitHub Actions secret in account-a/repo-a
+
+    "
+  `);
 });
 
 it("doesn't provision secrets when target provisioning fails with a GitHub API error", async () => {
@@ -476,7 +554,7 @@ it("doesn't provision secrets when target provisioning fails with a GitHub API e
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -566,7 +644,7 @@ it("doesn't provision secrets when target provisioning fails with an unexpected 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -655,7 +733,7 @@ it("doesn't provision secrets when encryption fails with a GitHub API error", as
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
 
@@ -738,7 +816,7 @@ it("doesn't provision secrets when encryption fails with an unexpected error", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -827,7 +905,7 @@ it("can provision multiple secrets of the same type", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write", secrets: "write", environments: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1068,7 +1146,15 @@ it("can provision a secret to multiple targets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    {
+      organization_secrets: "write",
+      organization_codespaces_secrets: "write",
+      organization_dependabot_secrets: "write",
+      secrets: "write",
+      codespaces_secrets: "write",
+      dependabot_secrets: "write",
+      environments: "write",
+    },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1311,7 +1397,12 @@ it("renders the visibility of provisioned account secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    {
+      organization_secrets: "write",
+      organization_agent_secrets: "write",
+      organization_codespaces_secrets: "write",
+      organization_dependabot_secrets: "write",
+    },
     [[accountA, "selected"]],
   ]);
 
@@ -1428,7 +1519,7 @@ it("renders the visibility of a failed account secret", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1527,7 +1618,7 @@ it("doesn't stop provisioning when some targets fail", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1638,7 +1729,7 @@ it("doesn't stop provisioning when some targets fail", async () => {
         ❌ Would've been readable by private repos
       ✅ Provisioned to GitHub Actions secret in account-a
         ✅ Readable by private repos
-      ❌ No suitable provisioner for GitHub Actions secret in account-x
+      ❌ No eligible provisioner for GitHub Actions secret in account-x
         ❌ Would've been readable by private repos
 
     "
@@ -1660,7 +1751,7 @@ it("provisions identical declarations once", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1795,7 +1886,7 @@ it("shares a failed write between identical declarations", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1935,7 +2026,7 @@ it("warns when no auth results are provided", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -1977,8 +2068,8 @@ it("keeps a provision target on the same provisioner across runs", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2020,7 +2111,10 @@ it("keeps a provision target on the same provisioner across runs", async () => {
     ],
   ]);
 
-  const [expected] = findProvisionerOctokit({ account: "account-a" });
+  const [expected] = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
   const [[, firstTargetResults]] = await provisionSecrets(tokenResults, [
     {
       request: createTestProvisionRequest({
@@ -2075,8 +2169,8 @@ it("fails over when a provisioner can't fetch the public key", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2118,7 +2212,10 @@ it("fails over when a provisioner can't fetch the public key", async () => {
       }),
     ],
   ]);
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[authResult, targetResults]] = await provisionSecrets(tokenResults, [
     {
@@ -2161,8 +2258,8 @@ it("fails over when a provisioner can't write the secret", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2209,7 +2306,10 @@ it("fails over when a provisioner can't write the secret", async () => {
       }),
     ],
   ]);
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[, targetResults]] = await provisionSecrets(tokenResults, [
     {
@@ -2248,8 +2348,8 @@ it("fails after every provisioner fails", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2294,7 +2394,10 @@ it("fails after every provisioner fails", async () => {
       }),
     ],
   ]);
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[authResult, targetResults]] = await provisionSecrets(tokenResults, [
     {
@@ -2336,8 +2439,22 @@ it("doesn't let the secret type affect provisioner affinity", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      [
+        "App A",
+        {
+          organization_secrets: "write",
+          organization_dependabot_secrets: "write",
+        },
+        [[accountA, "selected"]],
+      ],
+      [
+        "App B",
+        {
+          organization_secrets: "write",
+          organization_dependabot_secrets: "write",
+        },
+        [[accountA, "selected"]],
+      ],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -2387,7 +2504,10 @@ it("doesn't let the secret type affect provisioner affinity", async () => {
       }),
     ],
   ]);
-  const [expected] = findProvisionerOctokit({ account: "account-a" });
+  const [expected] = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[, targetResults]] = await provisionSecrets(tokenResults, [
     {
@@ -2434,8 +2554,8 @@ it("explains a secret provisioned after falling back to another provisioner for 
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2478,7 +2598,10 @@ it("explains a secret provisioned after falling back to another provisioner for 
     ],
   ]);
 
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
     {
@@ -2537,8 +2660,8 @@ it("explains every provisioner attempt when encryption fails for all", async () 
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2584,7 +2707,10 @@ it("explains every provisioner attempt when encryption fails for all", async () 
     ],
   ]);
 
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
     {
@@ -2645,8 +2771,8 @@ it("explains a secret provisioned after falling back to another provisioner for 
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2691,7 +2817,10 @@ it("explains a secret provisioned after falling back to another provisioner for 
     ],
   ]);
 
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
     {
@@ -2752,8 +2881,8 @@ it("explains every provisioner attempt when the write fails for all", async () =
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { organization_secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
     );
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
 
@@ -2799,7 +2928,10 @@ it("explains every provisioner attempt when the write fails for all", async () =
     ],
   ]);
 
-  const candidates = findProvisionerOctokit({ account: "account-a" });
+  const candidates = findProvisionerOctokit({
+    target: { account: "account-a" },
+    permissions: workPermissionsFor("secretWrite.actions.account"),
+  });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
     {

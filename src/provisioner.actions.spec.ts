@@ -61,7 +61,7 @@ it("handles GitHub API errors when provisioning org-level Actions secrets", asyn
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -151,7 +151,7 @@ it("handles unexpected errors when provisioning org-level Actions secrets", asyn
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -240,7 +240,7 @@ it("can provision org-level Actions secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAActionsKey = await createTestKeyPair("actions.account-a");
@@ -327,7 +327,7 @@ it("handles GitHub API errors when provisioning repo-level Actions secrets", asy
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAActionsKey = await createTestKeyPair(
@@ -422,7 +422,7 @@ it("handles unexpected errors when provisioning repo-level Actions secrets", asy
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAActionsKey = await createTestKeyPair(
@@ -519,11 +519,11 @@ it("can provision repo-level Actions secrets", async () => {
     "account-a",
     [["repo-a", ["env-a"]]],
   ]);
-  const [[appA, [appAInstallationA]]] = createTestApps([
-    "App A",
-    {},
-    [[accountA, "selected"]],
-  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { secrets: "write" }, [[accountA, "selected"]]],
+      ["App B", { organization_secrets: "write" }, [[accountA, "selected"]]],
+    );
   const accountARepoAActionsKey = await createTestKeyPair(
     "actions.account-a/repo-a",
   );
@@ -531,11 +531,19 @@ it("can provision repo-level Actions secrets", async () => {
   __setEnvironments([[repoA, [envA]]]);
   __setRepoKeys("account-a", "repo-a", { actions: accountARepoAActionsKey });
 
-  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
-    app: appA,
-    provisioner: true,
-    installations: [[appAInstallationA, [repoA]]],
-  });
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
 
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
   const encryptSecret = vi.fn(createEncryptSecret());
@@ -595,7 +603,8 @@ it("can provision repo-level Actions secrets", async () => {
     dependabot: {},
   });
   expect(__getOutput()).toMatchInlineSnapshot(`
-    "::debug::Trying provisioner app 947161494 installation 2133206579
+    "::debug::Skipping provisioner app 571481606 installation 1539634462 because it's missing permissions {"secrets":"write"}
+    ::debug::Trying provisioner app 947161494 installation 2133206579
 
     Secret #1:
 
@@ -667,7 +676,12 @@ it.each<
     ]);
     const [[appA, [appAInstallationA]]] = createTestApps([
       "App A",
-      {},
+      {
+        organization_secrets: "write",
+        organization_agent_secrets: "write",
+        organization_codespaces_secrets: "write",
+        organization_dependabot_secrets: "write",
+      },
       [[accountA, "selected"]],
     ]);
     const accountAKey = await createTestKeyPair(`${type}.account-a`);

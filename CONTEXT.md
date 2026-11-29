@@ -98,6 +98,24 @@ no repos is denied. _Avoid_: secret access, repository access
 **Token authorization**: The check deciding whether a consumer should have
 access to a token with given permissions for given repos.
 
+### Selection
+
+**Eligible installation**: An installation designated as an issuer or
+provisioner for the work unit, installed on its target account, not suspended,
+reaching the required repos, and satisfying its work requirement. Selection
+orders eligible installations and fails over between them.
+
+**Work key**: The stable identity of a work unit used to order its eligible
+installations. _Avoid_: seed, hash
+
+**Work requirement**: What a work unit needs from an installation: its target,
+the repos it must reach, and the permissions it must hold. _Avoid_: capability
+
+**Work unit**: A single distributable operation performed end to end by one
+installation: creating a token, writing one secret, listing one repo's
+environments, reading one requester config, or reconciling one dashboard.
+_Avoid_: job, task
+
 ### Resolution
 
 **Deny-by-default**: The rule that a provision target no rule explicitly allows

@@ -3,5 +3,5 @@
     - ❌ Would've been readable by **private repos**
   - ✅ **Provisioned** to **GitHub Actions** secret in `account-a`
     - ✅ Readable by **private repos**
-  - ❌ No suitable provisioner for **GitHub Actions** secret in `account-x`
+  - ❌ No eligible provisioner for **GitHub Actions** secret in `account-x`
     - ❌ Would've been readable by **private repos**

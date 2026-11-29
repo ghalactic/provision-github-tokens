@@ -1312,7 +1312,7 @@ it("renders a failure reason when tokens aren't allowed", async () => {
   ).toMatchFileSnapshot(join(fixturesPath, "token-not-allowed.md"));
 });
 
-it("renders a failure reason when no suitable issuer is found", async () => {
+it("renders a failure reason when no eligible issuer is found", async () => {
   const accountAActionsTarget = createTestAccountProvisionRequestTarget(
     "actions",
     "account-a",
@@ -1376,7 +1376,7 @@ it("renders a failure reason when no suitable issuer is found", async () => {
       tokenCreationResults,
       provisionResults,
     ),
-  ).toMatchFileSnapshot(join(fixturesPath, "no-suitable-issuer.md"));
+  ).toMatchFileSnapshot(join(fixturesPath, "no-eligible-issuer.md"));
 });
 
 it("renders a failure reason when token issuance fails", async () => {
@@ -1455,7 +1455,7 @@ it("renders a failure reason when token issuance fails", async () => {
   ).toMatchFileSnapshot(join(fixturesPath, "token-issuance-failed.md"));
 });
 
-it("renders a failure reason when no suitable provisioner is found", async () => {
+it("renders a failure reason when no eligible provisioner is found", async () => {
   const accountAActionsTarget = createTestAccountProvisionRequestTarget(
     "actions",
     "account-a",
@@ -1527,7 +1527,7 @@ it("renders a failure reason when no suitable provisioner is found", async () =>
       tokenCreationResults,
       provisionResults,
     ),
-  ).toMatchFileSnapshot(join(fixturesPath, "no-suitable-provisioner.md"));
+  ).toMatchFileSnapshot(join(fixturesPath, "no-eligible-provisioner.md"));
 });
 
 it("renders a failure reason when provisioning has no target results", async () => {

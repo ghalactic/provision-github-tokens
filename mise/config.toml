@@ -5,7 +5,7 @@ idiomatic_version_file_enable_tools = ["node", "pnpm"]
 idiomatic_version_file_disable_files = ["node:package.json"]
 
 [vars]
-generated_files = "src/schema/generated.requester-token-permissions.v1.schema.json src/schema/generated.provider-rule-permissions.v1.schema.json dist/main.js dist/main.js.map"
+generated_files = "src/schema/generated.requester-token-permissions.v1.schema.json src/schema/generated.provider-rule-permissions.v1.schema.json src/data/generated.work-permissions.v1.json dist/main.js dist/main.js.map"
 
 [tools]
 vale = "3.29.0"
@@ -59,7 +59,11 @@ run = [
 [tasks.generate]
 description = "Generate all committed files"
 alias = ["g", "gen"]
-run = [{ task = "generate:github-schemas" }, { task = "generate:dist" }]
+run = [
+  { task = "generate:github-schemas" },
+  { task = "generate:work-permissions" },
+  { task = "generate:dist" },
+]
 
 [tasks.regenerate]
 description = "Remove generated files and rebuild them"

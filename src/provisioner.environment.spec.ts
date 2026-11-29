@@ -56,7 +56,7 @@ it("handles GitHub API errors when provisioning environment secrets", async () =
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { environments: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAEnvAKey = await createTestKeyPair(
@@ -155,7 +155,7 @@ it("handles unexpected errors when provisioning environment secrets", async () =
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { environments: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAEnvAKey = await createTestKeyPair(
@@ -258,7 +258,7 @@ it("can provision environment secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { environments: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAEnvAKey = await createTestKeyPair(

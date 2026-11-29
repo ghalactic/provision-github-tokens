@@ -2,9 +2,8 @@ import { Octokit as OctokitAction } from "@octokit/action";
 import { createAppAuth } from "@octokit/auth-app";
 import { retry } from "@octokit/plugin-retry";
 import { RequestError } from "@octokit/request-error";
+import { GITHUB_API_VERSION } from "./github-api-version.js";
 import type { AppInput } from "./type/input.js";
-
-const GITHUB_API_VERSION = "2026-03-10";
 
 const CustomOctokit = OctokitAction.plugin(retry);
 

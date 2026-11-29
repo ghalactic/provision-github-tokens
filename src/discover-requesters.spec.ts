@@ -41,7 +41,7 @@ it("discovers requesters in a single account", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -148,7 +148,7 @@ it("discovers requesters in reference order", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -217,8 +217,8 @@ it("discovers requesters in multiple account", async () => {
     );
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountB, "selected"]]],
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { contents: "read" }, [[accountB, "selected"]]],
     );
 
   const appRegistry = createTestAppRegistry(
@@ -325,8 +325,8 @@ it("only discovers requesters once when multiple providers can access them", asy
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { contents: "read" }, [[accountA, "selected"]]],
     );
 
   const appRegistry = createTestAppRegistry(
@@ -440,7 +440,10 @@ it("fails over when listing commits fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -501,7 +504,10 @@ it("fails over when reading the config fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -562,7 +568,10 @@ it("doesn't fail over when the config no longer exists", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -617,7 +626,10 @@ it("throws when every provisioner fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -658,6 +670,107 @@ it("throws when every provisioner fails", async () => {
   `);
 });
 
+it("discovers a requester with the eligible provisioner", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { metadata: "read" }, [[accountA, "selected"]]],
+    );
+
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
+
+  __setCommits(repoA.full_name, [
+    createTestCommit("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Add config", [
+      ".github/ghalactic/provision-github-tokens.yml",
+    ]),
+  ]);
+  __setFiles(repoA.full_name, {
+    ".github/ghalactic/provision-github-tokens.yml": {
+      content: `
+          tokens:
+            tokenA:
+              repos: [repo-a]
+              permissions: { metadata: read }`,
+      sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    },
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+
+  const discovered = await discoverRequesters(
+    findProvisionerOctokit,
+    appRegistry,
+  );
+
+  expect(discovered).toEqual([
+    {
+      requester: { account: "org-a", repo: "repo-a" },
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      config: expect.objectContaining({}) as RequesterConfig,
+    },
+  ]);
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 571481606 installation 3349170939 because it's missing permissions {"contents":"read"}
+    ::debug::Discovered requester org-a/repo-a
+    ::debug::Requester org-a/repo-a has 1 token declaration ["tokenA"]
+    ::debug::Requester org-a/repo-a has 0 secret declarations []
+    Discovered 1 requester
+    "
+  `);
+});
+
+it("skips requesters when no provisioner can read their config", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { metadata: "read" },
+    [[accountA]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+
+  expect(await discoverRequesters(findProvisionerOctokit, appRegistry)).toEqual(
+    [],
+  );
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 947161494 installation 4101978852 because it's missing permissions {"contents":"read"}
+    ::error::No provisioner can read the requester config for org-a/repo-a
+    Discovered 0 requesters
+    "
+  `);
+});
+
 it("skips requesters with invalid configuration", async () => {
   const [[orgA, [repoA, repoB, repoC]]] = createTestInstallationAccounts([
     "Organization",
@@ -667,7 +780,7 @@ it("skips requesters with invalid configuration", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 
@@ -791,7 +904,7 @@ it("skips requesters with invalid YAML configuration", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 
@@ -872,7 +985,7 @@ it("skips requesters whose config no longer exists", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 

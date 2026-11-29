@@ -394,7 +394,7 @@ export function renderSummary(
       );
     }
 
-    if (tokenResult.type === "NO_ISSUER") return "No suitable issuer";
+    if (tokenResult.type === "NO_ISSUER") return "No eligible issuer";
 
     if (tokenResult.type === "FAILED") {
       return "Failed to issue token";
@@ -423,7 +423,7 @@ export function renderSummary(
     }
 
     if (hasNoProvisioner && failedCount === targetResults.size) {
-      return "No suitable provisioner";
+      return "No eligible provisioner";
     }
 
     if (provisionedCount > 0 && failedCount > 0) {
