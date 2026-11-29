@@ -1,3 +1,4 @@
+import stringify from "fast-json-stable-stringify";
 import type {
   AppRegistry,
   InstallationRegistration,
@@ -46,7 +47,7 @@ export function createFindProvisionerOctokit(
 }
 
 function provisionerWorkKey({ target }: ProvisionerQuery): string {
-  return JSON.stringify([
+  return stringify([
     target.account,
     isRepoRef(target) ? target.repo : undefined,
     isEnvRef(target) ? target.environment : undefined,
