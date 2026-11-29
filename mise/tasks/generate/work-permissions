@@ -4,6 +4,6 @@ set -euo pipefail
 #MISE description="Generate the work permission data from GitHub's App permissions"
 #MISE depends=["deps", "fetch:app-permissions"]
 #MISE sources=["script/build-work-permissions.ts", "out/github-app-permissions.json", "src/github-api-version.ts"]
-#MISE outputs=["src/data/work-permissions.json"]
+#MISE outputs=["src/data/generated.work-permissions.v1.json"]
 
 node script/build-work-permissions.ts

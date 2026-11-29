@@ -1,4 +1,4 @@
-import data from "./data/work-permissions.json" with { type: "json" };
+import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
 import type { Permissions } from "./type/permissions.js";
 
 export type WorkUnit = keyof typeof data.unit;
