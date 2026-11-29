@@ -1,4 +1,4 @@
-import { debug, info, warning } from "@actions/core";
+import { debug, info, error as logError, warning } from "@actions/core";
 import { RequestError } from "@octokit/request-error";
 import type { AppRegistry } from "./app-registry.js";
 import { compareRef } from "./compare-ref.js";
@@ -35,6 +35,16 @@ export async function discoverRequesters(
 
   for (const requester of requestersForDiscovery(appRegistry)) {
     const repoName = repoRefToString(requester);
+    const candidates = findProvisionerOctokit({
+      target: requester,
+      permissions: permissionsFor("requesterConfig"),
+    });
+
+    if (candidates.length < 1) {
+      logError(`No provisioner can read the requester config for ${repoName}`);
+
+      continue;
+    }
 
     const result = await tryEach(
       async (candidate) => readRequester(candidate.octokit, requester),
@@ -53,10 +63,7 @@ export async function discoverRequesters(
 
         return true;
       },
-      findProvisionerOctokit({
-        target: requester,
-        permissions: permissionsFor("requesterConfig"),
-      }),
+      candidates,
     );
 
     if (result.type === "FAILED") {

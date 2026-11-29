@@ -74170,6 +74170,14 @@ async function discoverRequesters(findProvisionerOctokit, appRegistry) {
   let discoverCount = 0;
   for (const requester of requestersForDiscovery(appRegistry)) {
     const repoName = repoRefToString(requester);
+    const candidates2 = findProvisionerOctokit({
+      target: requester,
+      permissions: permissionsFor("requesterConfig")
+    });
+    if (candidates2.length < 1) {
+      error(`No provisioner can read the requester config for ${repoName}`);
+      continue;
+    }
     const result = await tryEach(
       async (candidate) => readRequester(candidate.octokit, requester),
       ({ candidate, error: error2 }) => {
@@ -74182,10 +74190,7 @@ async function discoverRequesters(findProvisionerOctokit, appRegistry) {
         );
         return true;
       },
-      findProvisionerOctokit({
-        target: requester,
-        permissions: permissionsFor("requesterConfig")
-      })
+      candidates2
     );
     if (result.type === "FAILED") {
       const errors = [];
@@ -123125,6 +123130,14 @@ function createReconcileDashboards(findProvisionerOctokit) {
     );
     for (const discovered of entries) {
       const repoName = repoRefToString(discovered.requester);
+      const candidates2 = findProvisionerOctokit({
+        target: discovered.requester,
+        permissions: permissionsFor("dashboard")
+      });
+      if (candidates2.length < 1) {
+        error(`No provisioner can reconcile the dashboard for ${repoName}`);
+        continue;
+      }
       const result = await tryEach(
         async ({ octokit }) => reconcileRepo(octokit, discovered),
         ({ candidate, error: error2 }) => {
@@ -123137,10 +123150,7 @@ function createReconcileDashboards(findProvisionerOctokit) {
           );
           return true;
         },
-        findProvisionerOctokit({
-          target: discovered.requester,
-          permissions: permissionsFor("dashboard")
-        })
+        candidates2
       );
       if (result.type === "FAILED") {
         error(`Failed to reconcile dashboard for ${repoName}`);

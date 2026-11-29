@@ -61,6 +61,16 @@ export function createReconcileDashboards(
 
     for (const discovered of entries) {
       const repoName = repoRefToString(discovered.requester);
+      const candidates = findProvisionerOctokit({
+        target: discovered.requester,
+        permissions: permissionsFor("dashboard"),
+      });
+
+      if (candidates.length < 1) {
+        logError(`No provisioner can reconcile the dashboard for ${repoName}`);
+
+        continue;
+      }
 
       const result = await tryEach(
         async ({ octokit }) => reconcileRepo(octokit, discovered),
@@ -79,10 +89,7 @@ export function createReconcileDashboards(
 
           return true;
         },
-        findProvisionerOctokit({
-          target: discovered.requester,
-          permissions: permissionsFor("dashboard"),
-        }),
+        candidates,
       );
 
       if (result.type === "FAILED") {

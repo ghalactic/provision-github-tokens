@@ -284,6 +284,51 @@ it("excludes installations without the required permission", () => {
   ).toEqual([appBInstallationA]);
 });
 
+it("requires every permission, not just one of them", () => {
+  const [[orgA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+  ]);
+  const appA: AppRegistration = {
+    app: createTestApp("App A", { organization_secrets: "write" }),
+    issuer: { enabled: false, roles: [] },
+    provisioner: { enabled: true },
+  };
+  const appAInstallationA: InstallationRegistration = {
+    installation: createTestInstallation(111, appA.app, orgA, "selected"),
+    repos: [],
+  };
+  const appB: AppRegistration = {
+    app: createTestApp("App B", {
+      organization_secrets: "write",
+      organization_dependabot_secrets: "write",
+    }),
+    issuer: { enabled: false, roles: [] },
+    provisioner: { enabled: true },
+  };
+  const appBInstallationA: InstallationRegistration = {
+    installation: createTestInstallation(121, appB.app, orgA, "selected"),
+    repos: [],
+  };
+
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  appRegistry.registerApp(appA);
+  appRegistry.registerInstallation(appAInstallationA);
+  appRegistry.registerApp(appB);
+  appRegistry.registerInstallation(appBInstallationA);
+
+  expect(
+    appRegistry.findProvisioners({
+      target: { account: "org-a" },
+      permissions: {
+        organization_secrets: "write",
+        organization_dependabot_secrets: "write",
+      },
+    }),
+  ).toEqual([appBInstallationA]);
+});
+
 it("accepts a higher access level than the requirement", () => {
   const [[orgA]] = createTestInstallationAccounts([
     "Organization",

@@ -670,6 +670,39 @@ it("throws when every provisioner fails", async () => {
   `);
 });
 
+it("skips requesters when no provisioner can read their config", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { metadata: "read" },
+    [[accountA]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+
+  expect(await discoverRequesters(findProvisionerOctokit, appRegistry)).toEqual(
+    [],
+  );
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 947161494 installation 4101978852 because it's missing permissions {"contents":"read"}
+    ::error::No provisioner can read the requester config for org-a/repo-a
+    Discovered 0 requesters
+    "
+  `);
+});
+
 it("skips requesters with invalid configuration", async () => {
   const [[orgA, [repoA, repoB, repoC]]] = createTestInstallationAccounts([
     "Organization",
