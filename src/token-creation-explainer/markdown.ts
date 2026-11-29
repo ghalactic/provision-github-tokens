@@ -164,7 +164,7 @@ export function createMarkdownTokenCreationExplainer(): TokenCreationResultExpla
       }
 
       case "NO_ISSUER":
-        return [listItem(paragraph(text(`${FAIL_ICON} No suitable issuer`)))];
+        return [listItem(paragraph(text(`${FAIL_ICON} No eligible issuer`)))];
     }
   }
 

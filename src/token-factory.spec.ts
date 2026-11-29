@@ -104,6 +104,67 @@ it("creates read-only tokens", async () => {
   ).toMatchFileSnapshot(join(fixturesPath, "read-only/created.md"));
 });
 
+it("skips an issuer that lacks the token's permissions", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "account-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { metadata: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      issuer: [],
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      issuer: [],
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
+
+  const { findIssuerOctokit } = createTestOctokitFactory(appRegistry);
+
+  __addInstallationToken(appAInstallationA.id, "all", { metadata: "read" });
+  const createTokens = createTokenFactory(findIssuerOctokit);
+
+  const createdResult = createTestTokenAuthResult({
+    request: {
+      consumer: { account: "account-a" },
+      tokenDec: createTestTokenDec(),
+      repos: "all",
+    },
+  });
+
+  const results = await createTokens([createdResult]);
+
+  expect(results.get(createdResult)).toMatchObject({
+    type: "CREATED",
+    issuer: { installation: appAInstallationA },
+  });
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping issuer app 571481606 installation 1539634462 because it's missing permissions {"metadata":"read"}
+    ::debug::Trying issuer app 947161494 installation 2133206579
+
+    Token #1:
+
+    ✅ Read-only token created with access to all repos in account-a:
+      ✅ Has read access without a role
+      ✅ Has access to all repos in account-a
+      ✅ Has 1 permission:
+        ✅ metadata: read
+
+    "
+  `);
+});
+
 it("creates write tokens", async () => {
   const [[accountA, [repoA]]] = createTestInstallationAccounts([
     "Organization",
@@ -591,7 +652,7 @@ it("reuses the same no-issuer outcome for identical requests", async () => {
     Token #1:
 
     ❌ Failed to create read-only token with access to all repos in account-a:
-      ❌ No suitable issuer
+      ❌ No eligible issuer
       ➖ Wanted read access without a role
       ➖ Wanted access to all repos in account-a
       ➖ Wanted 1 permission:
@@ -1268,7 +1329,7 @@ it("explains when no permissions were requested", async () => {
   );
 });
 
-it("fails when no suitable issuer can create the token", async () => {
+it("fails when no eligible issuer can create the token", async () => {
   const appRegistry = createTestAppRegistry(createTestRepoRegistry());
 
   const { findIssuerOctokit } = createTestOctokitFactory(appRegistry);
@@ -1292,7 +1353,7 @@ it("fails when no suitable issuer can create the token", async () => {
     Token #1:
 
     ❌ Failed to create read-only token with access to all repos in account-b:
-      ❌ No suitable issuer
+      ❌ No eligible issuer
       ➖ Wanted read access without a role
       ➖ Wanted access to all repos in account-b
       ➖ Wanted 1 permission:
@@ -1517,7 +1578,11 @@ it("keeps a token shape on the same issuer across runs", async () => {
     },
   });
 
-  const [expected] = findIssuerOctokit(authResultA.request);
+  const [expected] = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
   const firstRun = await createTokens([authResultA]);
   const secondRun = await createTokens([authResultB]);
 
@@ -1575,7 +1640,11 @@ it("fails over to the next issuer after a request error", async () => {
       repos: "all",
     },
   });
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
 
   const results = await createTokens([authResult]);
 
@@ -1646,7 +1715,11 @@ it("doesn't fail over to an issuer from another account", async () => {
       repos: [],
     },
   });
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: [],
+    permissions: { metadata: "read" },
+  });
 
   expect(candidates.map((candidate) => candidate.issuer)).toEqual([
     { installation: appAInstallationA, repos: [] },
@@ -1712,7 +1785,11 @@ it("fails over to the next issuer after an unexpected error", async () => {
       repos: "all",
     },
   });
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
 
   const results = await createTokens([authResult]);
 
@@ -1770,7 +1847,11 @@ it("fails after every issuer fails", async () => {
       repos: "all",
     },
   });
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
 
   const results = await createTokens([authResult]);
 
@@ -1835,7 +1916,11 @@ it("explains a token created after falling back to another issuer", async () => 
     },
   });
 
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
   const results = await createTokens([authResult]);
   const result = results.get(authResult)!;
 
@@ -1916,7 +2001,11 @@ it("explains every issuer attempt when every issuer fails", async () => {
     },
   });
 
-  const candidates = findIssuerOctokit(authResult.request);
+  const candidates = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
   const results = await createTokens([authResult]);
   const result = results.get(authResult)!;
 

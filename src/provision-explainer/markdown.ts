@@ -154,7 +154,7 @@ export function createMarkdownProvisionExplainer(): ProvisionResultExplainer<
       case "NO_PROVISIONER":
         return [
           paragraph(
-            text(`${FAIL_ICON} No suitable provisioner for `),
+            text(`${FAIL_ICON} No eligible provisioner for `),
             ...subject,
           ),
           ...nestedList(...visibility),

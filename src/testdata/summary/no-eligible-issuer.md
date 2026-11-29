@@ -2,7 +2,7 @@
 
 |    | Requester                               | Secret             | Targets                   | Reason             |
 | :- | :-------------------------------------- | :----------------- | :------------------------ | :----------------- |
-| ❌  | [account-x/repo-x][gh/account-x/repo-x] | `SECRET_NO_ISSUER` | [account-a][gh/account-a] | No suitable issuer |
+| ❌  | [account-x/repo-x][gh/account-x/repo-x] | `SECRET_NO_ISSUER` | [account-a][gh/account-a] | No eligible issuer |
 
 [gh/account-a]: https://github.example.com/account-a
 

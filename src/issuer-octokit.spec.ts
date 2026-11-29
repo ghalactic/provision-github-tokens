@@ -1,6 +1,5 @@
 import { Octokit } from "@octokit/action";
 import { expect, it } from "vitest";
-import { createTestTokenDec } from "../test/declaration.js";
 import {
   createTestApps,
   createTestInstallationAccounts,
@@ -13,7 +12,6 @@ import {
 import { createFindIssuerOctokit } from "./issuer-octokit.js";
 import { createOctokitFactory } from "./octokit.js";
 import { createRepoRegistry } from "./repo-registry.js";
-import type { TokenRequest } from "./token-request.js";
 import type { AppInput } from "./type/input.js";
 
 it("can find octokit instances for issuers", () => {
@@ -57,14 +55,16 @@ it("can find octokit instances for issuers", () => {
     appsInput,
   );
 
-  const tokenReq: TokenRequest = {
-    consumer: { account: "account-a" },
-    tokenDec: createTestTokenDec(),
+  const actualA = findIssuerOctokit({
+    account: "account-a",
     repos: "all",
-  };
-
-  const actualA = findIssuerOctokit(tokenReq);
-  const actualB = findIssuerOctokit(tokenReq);
+    permissions: { metadata: "read" },
+  });
+  const actualB = findIssuerOctokit({
+    account: "account-a",
+    repos: "all",
+    permissions: { metadata: "read" },
+  });
 
   expect(actualA).toHaveLength(1);
   expect(actualA[0].octokit).toBeInstanceOf(Octokit);
@@ -115,9 +115,9 @@ it("returns an empty list if no matching installation is found", () => {
   );
 
   const actualA = findIssuerOctokit({
-    consumer: { account: "account-a" },
-    tokenDec: createTestTokenDec({ account: "account-b" }),
+    account: "account-b",
     repos: "all",
+    permissions: { metadata: "read" },
   });
 
   expect(actualA).toEqual([]);

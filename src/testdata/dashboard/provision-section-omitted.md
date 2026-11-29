@@ -11,7 +11,7 @@
 ### Token `#1`
 
 - ❌ **Failed** to create **write** token with access to **all repos** in `account-a`:
-  - ❌ No suitable issuer
+  - ❌ No eligible issuer
   - ➖ Wanted **write** access with role `role-a`
   - ➖ Wanted access to **all repos** in `account-a`
   - ➖ Wanted **1 permission**:

@@ -1,7 +1,12 @@
-import type { AppRegistry, InstallationRegistration } from "./app-registry.js";
+import stringify from "fast-json-stable-stringify";
+import type {
+  AppRegistry,
+  InstallationRegistration,
+  IssuerQuery,
+} from "./app-registry.js";
+import { repoRefToString } from "./github-reference.js";
 import type { Octokit, OctokitFactory } from "./octokit.js";
 import { orderCandidates } from "./order-candidates.js";
-import { tokenShapeKey, type TokenRequest } from "./token-request.js";
 import type { AppInput } from "./type/input.js";
 
 export type IssuerCandidate = {
@@ -9,17 +14,17 @@ export type IssuerCandidate = {
   issuer: InstallationRegistration;
 };
 
-export type FindIssuerOctokit = (request: TokenRequest) => IssuerCandidate[];
+export type FindIssuerOctokit = (query: IssuerQuery) => IssuerCandidate[];
 
 export function createFindIssuerOctokit(
   octokitFactory: OctokitFactory,
   appRegistry: AppRegistry,
   appsInput: AppInput[],
 ): FindIssuerOctokit {
-  return (request) => {
+  return (query) => {
     const regs = orderCandidates(
-      tokenShapeKey(request),
-      appRegistry.findIssuersForRequest(request),
+      issuerWorkKey(query),
+      appRegistry.findIssuers(query),
       (reg) => reg.installation.app_id,
     );
     const candidates: IssuerCandidate[] = [];
@@ -37,4 +42,26 @@ export function createFindIssuerOctokit(
 
     return candidates;
   };
+}
+
+function issuerWorkKey({
+  account,
+  repos,
+  permissions,
+  role,
+}: IssuerQuery): string {
+  const repoNames: string[] = [];
+
+  if (repos !== "all") {
+    for (const repo of repos) repoNames.push(repoRefToString(repo));
+
+    repoNames.sort();
+  }
+
+  return stringify({
+    account,
+    permissions,
+    repos: repos === "all" ? "all" : repoNames,
+    role,
+  });
 }

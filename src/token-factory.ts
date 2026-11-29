@@ -1,5 +1,7 @@
 import { debug, info, warning } from "@actions/core";
 import { RequestError } from "@octokit/request-error";
+import type { IssuerQuery } from "./app-registry.js";
+import { createRepoRef, type RepoReference } from "./github-reference.js";
 import type { FindIssuerOctokit, IssuerCandidate } from "./issuer-octokit.js";
 import { createTextTokenCreationExplainer } from "./token-creation-explainer/text.js";
 import { tokenShapeKey } from "./token-request.js";
@@ -28,6 +30,21 @@ export function createTokenFactory(
         continue;
       }
 
+      const { account, permissions, as: role } = auth.request.tokenDec;
+      const repos: RepoReference[] = [];
+
+      if (auth.request.repos !== "all") {
+        for (const repo of auth.request.repos) {
+          repos.push(createRepoRef(account, repo));
+        }
+      }
+
+      const query: IssuerQuery = {
+        account,
+        repos: auth.request.repos === "all" ? "all" : repos,
+        permissions,
+        role,
+      };
       const key = tokenShapeKey(auth.request);
       const cached = cache[key];
 
@@ -38,7 +55,7 @@ export function createTokenFactory(
       }
 
       const result: TokenCreationResult = await (async () => {
-        const candidates = findIssuerOctokit(auth.request);
+        const candidates = findIssuerOctokit(query);
 
         if (candidates.length < 1) return { type: "NO_ISSUER" };
 

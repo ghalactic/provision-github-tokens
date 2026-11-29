@@ -381,7 +381,7 @@ it("doesn't provision secrets when the token wasn't created", async () => {
   ).toMatchFileSnapshot(join(fixturesPath, "no-token/a.md"));
 });
 
-it("doesn't provision secrets when no suitable provisioners are found", async () => {
+it("doesn't provision secrets when no eligible provisioners are found", async () => {
   const [[accountA, [repoA], [[envA]]]] = createTestInstallationAccounts([
     "Organization",
     100,
@@ -458,7 +458,7 @@ it("doesn't provision secrets when no suitable provisioners are found", async ()
     Secret #1:
 
     ❌ Secret SECRET_A wasn't provisioned for repo account-a/repo-a:
-      ❌ No suitable provisioner for GitHub Actions secret in account-x
+      ❌ No eligible provisioner for GitHub Actions secret in account-x
         ❌ Would've been readable by private repos
 
     "
@@ -539,7 +539,7 @@ it("doesn't provision when only a provisioner without the permission can reach t
     Secret #1:
 
     ❌ Secret SECRET_A wasn't provisioned for repo account-a/repo-a:
-      ❌ No suitable provisioner for GitHub Actions secret in account-a/repo-a
+      ❌ No eligible provisioner for GitHub Actions secret in account-a/repo-a
 
     "
   `);
@@ -1729,7 +1729,7 @@ it("doesn't stop provisioning when some targets fail", async () => {
         ❌ Would've been readable by private repos
       ✅ Provisioned to GitHub Actions secret in account-a
         ✅ Readable by private repos
-      ❌ No suitable provisioner for GitHub Actions secret in account-x
+      ❌ No eligible provisioner for GitHub Actions secret in account-x
         ❌ Would've been readable by private repos
 
     "

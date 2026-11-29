@@ -958,7 +958,7 @@ var require_util = __commonJS({
     var net = __require("node:net");
     var { Blob: Blob2 } = __require("node:buffer");
     var nodeUtil = __require("node:util");
-    var { stringify: stringify3 } = __require("node:querystring");
+    var { stringify: stringify4 } = __require("node:querystring");
     var { EventEmitter: EE } = __require("node:events");
     var { InvalidArgumentError } = require_errors();
     var { headerNameLowerCasedRecord } = require_constants();
@@ -1018,7 +1018,7 @@ var require_util = __commonJS({
       if (url.includes("?") || url.includes("#")) {
         throw new Error('Query params cannot be passed when url already contains "?" or "#".');
       }
-      const stringified = stringify3(queryParams);
+      const stringified = stringify4(queryParams);
       if (stringified) {
         url += "?" + stringified;
       }
@@ -15906,7 +15906,7 @@ var require_util6 = __commonJS({
         throw new Error("Invalid cookie max-age");
       }
     }
-    function stringify3(cookie) {
+    function stringify4(cookie) {
       if (cookie.name.length === 0) {
         return null;
       }
@@ -15960,7 +15960,7 @@ var require_util6 = __commonJS({
       validateCookiePath,
       validateCookieValue,
       toIMFDate,
-      stringify: stringify3
+      stringify: stringify4
     };
   }
 });
@@ -16110,7 +16110,7 @@ var require_cookies = __commonJS({
   "node_modules/.pnpm/undici@6.23.0/node_modules/undici/lib/web/cookies/index.js"(exports, module2) {
     "use strict";
     var { parseSetCookie } = require_parse();
-    var { stringify: stringify3 } = require_util6();
+    var { stringify: stringify4 } = require_util6();
     var { webidl } = require_webidl();
     var { Headers: Headers2 } = require_headers();
     function getCookies(headers) {
@@ -16153,7 +16153,7 @@ var require_cookies = __commonJS({
       webidl.argumentLengthCheck(arguments, 2, "setCookie");
       webidl.brandCheck(headers, Headers2, { strict: false });
       cookie = webidl.converters.Cookie(cookie);
-      const str = stringify3(cookie);
+      const str = stringify4(cookie);
       if (str) {
         headers.append("Set-Cookie", str);
       }
@@ -20811,7 +20811,7 @@ var require_fast_json_stable_stringify = __commonJS({
         };
       })(opts.cmp);
       var seen = [];
-      return (function stringify3(node2) {
+      return (function stringify4(node2) {
         if (node2 && node2.toJSON && typeof node2.toJSON === "function") {
           node2 = node2.toJSON();
         }
@@ -20823,7 +20823,7 @@ var require_fast_json_stable_stringify = __commonJS({
           out = "[";
           for (i2 = 0; i2 < node2.length; i2++) {
             if (i2) out += ",";
-            out += stringify3(node2[i2]) || "null";
+            out += stringify4(node2[i2]) || "null";
           }
           return out + "]";
         }
@@ -20837,7 +20837,7 @@ var require_fast_json_stable_stringify = __commonJS({
         out = "";
         for (i2 = 0; i2 < keys.length; i2++) {
           var key = keys[i2];
-          var value = stringify3(node2[key]);
+          var value = stringify4(node2[key]);
           if (!value) continue;
           if (out) out += ",";
           out += JSON.stringify(key) + ":" + value;
@@ -20977,10 +20977,10 @@ var require_code = __commonJS({
     function interpolate(x2) {
       return typeof x2 == "number" || typeof x2 == "boolean" || x2 === null ? x2 : safeStringify(Array.isArray(x2) ? x2.join(",") : x2);
     }
-    function stringify3(x2) {
+    function stringify4(x2) {
       return new _Code(safeStringify(x2));
     }
-    exports.stringify = stringify3;
+    exports.stringify = stringify4;
     function safeStringify(x2) {
       return JSON.stringify(x2).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     }
@@ -29051,7 +29051,7 @@ var require_stringify = __commonJS({
         props.push(doc.directives.tagString(tag));
       return props.join(" ");
     }
-    function stringify3(item, ctx, onComment, onChompKeep) {
+    function stringify4(item, ctx, onComment, onChompKeep) {
       if (identity.isPair(item))
         return item.toString(ctx, onComment, onChompKeep);
       if (identity.isAlias(item)) {
@@ -29080,7 +29080,7 @@ var require_stringify = __commonJS({
 ${ctx.indent}${str}`;
     }
     exports.createStringifyContext = createStringifyContext;
-    exports.stringify = stringify3;
+    exports.stringify = stringify4;
   }
 });
 
@@ -29090,7 +29090,7 @@ var require_stringifyPair = __commonJS({
     "use strict";
     var identity = require_identity();
     var Scalar = require_Scalar();
-    var stringify3 = require_stringify();
+    var stringify4 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
       const { allNullValues, doc, indent, indentStep, options: { commentString, indentSeq, simpleKeys } } = ctx;
@@ -29112,7 +29112,7 @@ var require_stringifyPair = __commonJS({
       });
       let keyCommentDone = false;
       let chompKeep = false;
-      let str = stringify3.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+      let str = stringify4.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
       if (!explicitKey && !ctx.inFlow && str.length > 1024) {
         if (simpleKeys)
           throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
@@ -29164,7 +29164,7 @@ ${indent}:`;
         ctx.indent = ctx.indent.substring(2);
       }
       let valueCommentDone = false;
-      const valueStr = stringify3.stringify(value, ctx, () => valueCommentDone = true, () => chompKeep = true);
+      const valueStr = stringify4.stringify(value, ctx, () => valueCommentDone = true, () => chompKeep = true);
       let ws = " ";
       if (keyComment || vsb || vcb) {
         ws = vsb ? "\n" : "";
@@ -29305,7 +29305,7 @@ var require_addPairToJSMap = __commonJS({
     "use strict";
     var log = require_log();
     var merge2 = require_merge();
-    var stringify3 = require_stringify();
+    var stringify4 = require_stringify();
     var identity = require_identity();
     var toJS = require_toJS();
     function addPairToJSMap(ctx, map4, { key, value }) {
@@ -29341,7 +29341,7 @@ var require_addPairToJSMap = __commonJS({
       if (typeof jsKey !== "object")
         return String(jsKey);
       if (identity.isNode(key) && ctx?.doc) {
-        const strCtx = stringify3.createStringifyContext(ctx.doc, {});
+        const strCtx = stringify4.createStringifyContext(ctx.doc, {});
         strCtx.anchors = /* @__PURE__ */ new Set();
         for (const node2 of ctx.anchors.keys())
           strCtx.anchors.add(node2.anchor);
@@ -29408,12 +29408,12 @@ var require_stringifyCollection = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyCollection.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var stringify3 = require_stringify();
+    var stringify4 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyCollection(collection, ctx, options) {
       const flow = ctx.inFlow ?? collection.flow;
-      const stringify4 = flow ? stringifyFlowCollection : stringifyBlockCollection;
-      return stringify4(collection, ctx, options);
+      const stringify5 = flow ? stringifyFlowCollection : stringifyBlockCollection;
+      return stringify5(collection, ctx, options);
     }
     function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
       const { indent, options: { commentString } } = ctx;
@@ -29438,7 +29438,7 @@ var require_stringifyCollection = __commonJS({
           }
         }
         chompKeep = false;
-        let str2 = stringify3.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+        let str2 = stringify4.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
         if (comment2)
           str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
         if (chompKeep && comment2)
@@ -29505,7 +29505,7 @@ ${indent}${line}` : "\n";
         }
         if (comment)
           reqNewline = true;
-        let str = stringify3.stringify(item, itemCtx, () => comment = null);
+        let str = stringify4.stringify(item, itemCtx, () => comment = null);
         reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
         if (i2 < items.length - 1) {
           str += ",";
@@ -30866,7 +30866,7 @@ var require_stringifyDocument = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyDocument.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var stringify3 = require_stringify();
+    var stringify4 = require_stringify();
     var stringifyComment = require_stringifyComment();
     function stringifyDocument(doc, options) {
       const lines = [];
@@ -30881,7 +30881,7 @@ var require_stringifyDocument = __commonJS({
       }
       if (hasDirectives)
         lines.push("---");
-      const ctx = stringify3.createStringifyContext(doc, options);
+      const ctx = stringify4.createStringifyContext(doc, options);
       const { commentString } = ctx.options;
       if (doc.commentBefore) {
         if (lines.length !== 1)
@@ -30903,7 +30903,7 @@ var require_stringifyDocument = __commonJS({
           contentComment = doc.contents.comment;
         }
         const onChompKeep = contentComment ? void 0 : () => chompKeep = true;
-        let body = stringify3.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
+        let body = stringify4.stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
         if (contentComment)
           body += stringifyComment.lineComment(body, "", commentString(contentComment));
         if ((body[0] === "|" || body[0] === ">") && lines[lines.length - 1] === "---") {
@@ -30911,7 +30911,7 @@ var require_stringifyDocument = __commonJS({
         } else
           lines.push(body);
       } else {
-        lines.push(stringify3.stringify(doc.contents, ctx));
+        lines.push(stringify4.stringify(doc.contents, ctx));
       }
       if (doc.directives?.docEnd) {
         if (doc.comment) {
@@ -33047,7 +33047,7 @@ var require_cst_scalar = __commonJS({
 var require_cst_stringify = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/parse/cst-stringify.js"(exports) {
     "use strict";
-    var stringify3 = (cst) => "type" in cst ? stringifyToken(cst) : stringifyItem(cst);
+    var stringify4 = (cst) => "type" in cst ? stringifyToken(cst) : stringifyItem(cst);
     function stringifyToken(token) {
       switch (token.type) {
         case "block-scalar": {
@@ -33100,7 +33100,7 @@ var require_cst_stringify = __commonJS({
         res += stringifyToken(value);
       return res;
     }
-    exports.stringify = stringify3;
+    exports.stringify = stringify4;
   }
 });
 
@@ -34830,7 +34830,7 @@ var require_public_api = __commonJS({
       }
       return doc.toJS(Object.assign({ reviver: _reviver }, options));
     }
-    function stringify3(value, replacer, options) {
+    function stringify4(value, replacer, options) {
       let _replacer = null;
       if (typeof replacer === "function" || Array.isArray(replacer)) {
         _replacer = replacer;
@@ -34855,7 +34855,7 @@ var require_public_api = __commonJS({
     exports.parse = parse3;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument2;
-    exports.stringify = stringify3;
+    exports.stringify = stringify4;
   }
 });
 
@@ -35879,7 +35879,7 @@ var require_util11 = __commonJS({
     var { IncomingMessage } = __require("node:http");
     var stream = __require("node:stream");
     var net = __require("node:net");
-    var { stringify: stringify3 } = __require("node:querystring");
+    var { stringify: stringify4 } = __require("node:querystring");
     var { EventEmitter: EE } = __require("node:events");
     var timers = require_timers2();
     var { InvalidArgumentError, ConnectTimeoutError } = require_errors4();
@@ -35943,7 +35943,7 @@ var require_util11 = __commonJS({
       if (pathHasQueryOrFragment(url)) {
         throw new Error('Query params cannot be passed when url already contains "?" or "#".');
       }
-      const stringified = stringify3(queryParams);
+      const stringified = stringify4(queryParams);
       if (stringified) {
         url += "?" + stringified;
       }
@@ -55188,7 +55188,7 @@ var require_util14 = __commonJS({
         throw new Error("Invalid cookie max-age");
       }
     }
-    function stringify3(cookie) {
+    function stringify4(cookie) {
       if (cookie.name.length === 0) {
         return null;
       }
@@ -55242,7 +55242,7 @@ var require_util14 = __commonJS({
       validateCookiePath,
       validateCookieValue,
       toIMFDate,
-      stringify: stringify3
+      stringify: stringify4
     };
   }
 });
@@ -55393,7 +55393,7 @@ var require_cookies2 = __commonJS({
   "node_modules/.pnpm/undici@7.18.2/node_modules/undici/lib/web/cookies/index.js"(exports, module2) {
     "use strict";
     var { parseSetCookie } = require_parse2();
-    var { stringify: stringify3 } = require_util14();
+    var { stringify: stringify4 } = require_util14();
     var { webidl } = require_webidl2();
     var { Headers: Headers2 } = require_headers2();
     var brandChecks = webidl.brandCheckMultiple([Headers2, globalThis.Headers].filter(Boolean));
@@ -55441,7 +55441,7 @@ var require_cookies2 = __commonJS({
       webidl.argumentLengthCheck(arguments, 2, "setCookie");
       brandChecks(headers);
       cookie = webidl.converters.Cookie(cookie);
-      const str = stringify3(cookie);
+      const str = stringify4(cookie);
       if (str) {
         headers.append("set-cookie", str, true);
       }
@@ -60410,61 +60410,67 @@ function createAppRegistry(repoRegistry) {
         (repo) => anyPatternMatches(patterns, repo)
       );
     },
-    findIssuersForRequest: (request2) => {
-      if (isEmptyPermissions(request2.tokenDec.permissions)) return [];
-      const tokenHasRole = typeof request2.tokenDec.as === "string";
-      const tokenPerms = Object.keys(request2.tokenDec.permissions);
-      if (!tokenHasRole) {
-        for (const permission of tokenPerms) {
-          if (isWriteAccess(
-            permissionAccess(request2.tokenDec.permissions, permission)
-          )) {
+    findIssuers: ({ account, repos, permissions, role }) => {
+      if (isEmptyPermissions(permissions)) return [];
+      if (typeof role === "undefined") {
+        for (const permission of Object.keys(permissions)) {
+          if (isWriteAccess(permissionAccess(permissions, permission))) {
             return [];
           }
         }
       }
-      const tokenRepos = Array.isArray(request2.repos) ? request2.repos.reduce(
-        (repos, name) => {
-          repos[name] = true;
-          return repos;
-        },
-        {}
-      ) : {};
+      const requiredRepos = /* @__PURE__ */ new Set();
+      if (repos !== "all") {
+        for (const repo of repos) requiredRepos.add(repoRefToString(repo));
+      }
       const found = [];
       for (const installationId in issuers) {
         const instReg = issuers[installationId];
-        const { installation, repos } = instReg;
-        if (accountsByInstallation[installationId] !== request2.tokenDec.account) {
+        const { installation, repos: installationRepos } = instReg;
+        if (accountsByInstallation[installationId] !== account) continue;
+        if (installation.suspended_at) {
+          debug(
+            `Skipping suspended issuer app ${installation.app_id} installation ${installation.id}`
+          );
           continue;
         }
-        const appReg = appRegForInstReg(instReg);
-        if (tokenHasRole) {
+        const missing = missingPermissions(
+          installation.permissions,
+          permissions
+        );
+        if (Object.keys(missing).length > 0) {
+          debug(
+            `Skipping issuer app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
+          );
+          continue;
+        }
+        if (typeof role !== "undefined") {
+          const appReg = appRegForInstReg(instReg);
           let appHasRole = false;
-          for (const role of appReg.issuer.roles) {
-            if (role === request2.tokenDec.as) {
+          for (const appRole of appReg.issuer.roles) {
+            if (appRole === role) {
               appHasRole = true;
               break;
             }
           }
           if (!appHasRole) continue;
         }
-        let permMatchCount = 0;
-        let repoMatchCount = 0;
-        for (const permission of tokenPerms) {
-          if (isSufficientAccess(
-            permissionAccess(installation.permissions, permission),
-            permissionAccess(request2.tokenDec.permissions, permission)
-          )) {
-            ++permMatchCount;
+        if (repos === "all") {
+          if (installation.repository_selection !== "all") continue;
+        } else if (requiredRepos.size > 0 && installation.repository_selection !== "all") {
+          const installationRepoNames = /* @__PURE__ */ new Set();
+          for (const repo of installationRepos) {
+            installationRepoNames.add(repo.full_name);
           }
+          let reachesAllRepos = true;
+          for (const requiredRepo of requiredRepos) {
+            if (!installationRepoNames.has(requiredRepo)) {
+              reachesAllRepos = false;
+              break;
+            }
+          }
+          if (!reachesAllRepos) continue;
         }
-        if (permMatchCount !== tokenPerms.length) continue;
-        if (installation.repository_selection === "all") {
-          found.push(instReg);
-          continue;
-        }
-        for (const repo of repos) if (tokenRepos[repo.name]) ++repoMatchCount;
-        if (repoMatchCount !== request2.repos.length) continue;
         found.push(instReg);
       }
       return found;
@@ -121297,6 +121303,9 @@ function createEnvironmentResolver(findProvisionerOctokit) {
   }
 }
 
+// src/issuer-octokit.ts
+var import_fast_json_stable_stringify3 = __toESM(require_fast_json_stable_stringify(), 1);
+
 // src/order-candidates.ts
 function orderCandidates(workKey, candidates2, appId) {
   const scored = [];
@@ -121337,10 +121346,10 @@ function mulberry32(seed) {
 
 // src/issuer-octokit.ts
 function createFindIssuerOctokit(octokitFactory, appRegistry, appsInput) {
-  return (request2) => {
+  return (query) => {
     const regs = orderCandidates(
-      tokenShapeKey(request2),
-      appRegistry.findIssuersForRequest(request2),
+      issuerWorkKey(query),
+      appRegistry.findIssuers(query),
       (reg) => reg.installation.app_id
     );
     const candidates2 = [];
@@ -121356,6 +121365,24 @@ function createFindIssuerOctokit(octokitFactory, appRegistry, appsInput) {
     }
     return candidates2;
   };
+}
+function issuerWorkKey({
+  account,
+  repos,
+  permissions,
+  role
+}) {
+  const repoNames = [];
+  if (repos !== "all") {
+    for (const repo of repos) repoNames.push(repoRefToString(repo));
+    repoNames.sort();
+  }
+  return (0, import_fast_json_stable_stringify3.default)({
+    account,
+    permissions,
+    repos: repos === "all" ? "all" : repoNames,
+    role
+  });
 }
 
 // src/visibility.ts
@@ -121723,7 +121750,7 @@ function createTextProvisionExplainer() {
   ${FAIL_ICON} Token wasn't created for ${subject}${visibility}`;
       case "NO_PROVISIONER":
         return `
-  ${FAIL_ICON} No suitable provisioner for ${subject}${visibility}`;
+  ${FAIL_ICON} No eligible provisioner for ${subject}${visibility}`;
       case "FAILED":
         return `
   ${FAIL_ICON} Failed to provision to ${subject}:${visibility}${renderFailedAttempts(result.attempts, isProvisioned)}`;
@@ -122374,7 +122401,7 @@ function createMarkdownProvisionExplainer() {
       case "NO_PROVISIONER":
         return [
           paragraph2(
-            text2(`${FAIL_ICON} No suitable provisioner for `),
+            text2(`${FAIL_ICON} No eligible provisioner for `),
             ...subject
           ),
           ...nestedList(...visibility)
@@ -122786,7 +122813,7 @@ function createMarkdownTokenCreationExplainer() {
         ];
       }
       case "NO_ISSUER":
-        return [listItem2(paragraph2(text2(`${FAIL_ICON} No suitable issuer`)))];
+        return [listItem2(paragraph2(text2(`${FAIL_ICON} No eligible issuer`)))];
     }
   }
   function resultAttempts(result) {
@@ -123650,7 +123677,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
         "Invariant violation: Missing token creation result for allowed target"
       );
     }
-    if (tokenResult.type === "NO_ISSUER") return "No suitable issuer";
+    if (tokenResult.type === "NO_ISSUER") return "No eligible issuer";
     if (tokenResult.type === "FAILED") {
       return "Failed to issue token";
     }
@@ -123672,7 +123699,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
       }
     }
     if (hasNoProvisioner && failedCount === targetResults.size) {
-      return "No suitable provisioner";
+      return "No eligible provisioner";
     }
     if (provisionedCount > 0 && failedCount > 0) {
       return "Failed to provision to some targets";
@@ -124068,7 +124095,7 @@ function createTextTokenCreationExplainer() {
         return [`  ${FAIL_ICON} Token not allowed${suffix}`];
       }
       case "NO_ISSUER":
-        return [`  ${FAIL_ICON} No suitable issuer`];
+        return [`  ${FAIL_ICON} No eligible issuer`];
     }
   }
   function resultAttempts(result) {
@@ -124140,6 +124167,19 @@ function createTokenFactory(findIssuerOctokit) {
         creationResults.set(auth6, { type: "NOT_ALLOWED" });
         continue;
       }
+      const { account, permissions, as: role } = auth6.request.tokenDec;
+      const repos = [];
+      if (auth6.request.repos !== "all") {
+        for (const repo of auth6.request.repos) {
+          repos.push(createRepoRef(account, repo));
+        }
+      }
+      const query = {
+        account,
+        repos: auth6.request.repos === "all" ? "all" : repos,
+        permissions,
+        role
+      };
       const key = tokenShapeKey(auth6.request);
       const cached = cache[key];
       if (cached) {
@@ -124147,7 +124187,7 @@ function createTokenFactory(findIssuerOctokit) {
         continue;
       }
       const result = await (async () => {
-        const candidates2 = findIssuerOctokit(auth6.request);
+        const candidates2 = findIssuerOctokit(query);
         if (candidates2.length < 1) return { type: "NO_ISSUER" };
         const result2 = await tryEach(
           async (candidate) => {
