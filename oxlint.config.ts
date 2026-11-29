@@ -2,6 +2,7 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   plugins: ["typescript", "vitest"],
+  jsPlugins: ["oxlint-plugin-organize-imports"],
   ignorePatterns: ["/dist/", "/out/"],
 
   options: {
@@ -58,11 +59,9 @@ export default defineConfig({
     "vitest/prefer-called-exactly-once-with": "error",
     "vitest/require-mock-type-parameters": "off",
 
-    // Remove unused imports.
-    "no-unused-vars": [
-      "error",
-      { fix: { imports: "safe-fix", variables: "off" } },
-    ],
+    // Organize imports like TypeScript itself does.
+    "organize-imports/organize-imports": ["error", { mode: "All" }],
+    "no-unused-vars": ["error", { fix: { imports: "off", variables: "off" } }],
 
     // Prevent the worst instances of poorly named identifiers.
     "id-match": [

@@ -28,7 +28,11 @@ run = [{ task = "open", args = ["out/coverage/vitest/index.html"] }]
 description = "Fix formatting and lint issues, then check types and prose"
 alias = "l"
 run = [
-  { task = "lint:imports" },
+  { task = "lint:oxlint", args = [
+    "--allow=all",
+    "--deny=organize-imports/organize-imports",
+    "--fix-suggestions",
+  ] },
   { task = "lint:oxlint", args = [
     "--fix",
   ] },
@@ -45,9 +49,6 @@ run = [
   { task = "lint:oxlint", args = [
     "--max-warnings",
     "0",
-  ] },
-  { task = "lint:imports", args = [
-    "--list-different",
   ] },
   { task = "lint:oxfmt", args = [
     "--check",
