@@ -63,7 +63,8 @@
             "examples": ["octocat"]
           },
           "repos": {
-            "description": "Which repos are allowed to access the token.",
+            "description": "Which repos are allowed to access the token. Defaults to an empty list, which grants account-only access.",
+            "default": [],
             "oneOf": [
               {
                 "description": "All repos in the account, including those created after the token is provisioned.",
@@ -71,7 +72,7 @@
                 "const": "all"
               },
               {
-                "description": "A list of repo name patterns to match against.",
+                "description": "A list of repo name patterns to match against. An empty list grants account-only access.",
                 "type": "array",
                 "items": {
                   "description": "A pattern which matches repos without their account prefix.",
@@ -86,8 +87,7 @@
                     "*-with-suffix",
                     "with-*-infix"
                   ]
-                },
-                "minItems": 1
+                }
               }
             ]
           },
