@@ -25,22 +25,39 @@ export function isSufficientPermissions(
   have: Permissions,
   want: Permissions,
 ): boolean {
-  const permissions = Object.keys(want);
-
   if (isEmptyPermissions(want)) throw new Error("Empty permissions");
 
-  for (const permission of permissions) {
-    if (
-      !isSufficientAccess(
-        permissionAccess(have, permission),
-        permissionAccess(want, permission),
-      )
-    ) {
-      return false;
-    }
+  for (const permission of Object.keys(want)) {
+    if (!isPermissionSufficient(have, want, permission)) return false;
   }
 
   return true;
+}
+
+export function missingPermissions(
+  have: Permissions,
+  want: Permissions,
+): Permissions {
+  const missing: Permissions = {};
+
+  for (const permission of Object.keys(want)) {
+    if (!isPermissionSufficient(have, want, permission)) {
+      missing[permission] = permissionAccess(want, permission);
+    }
+  }
+
+  return missing;
+}
+
+function isPermissionSufficient(
+  have: Permissions,
+  want: Permissions,
+  permission: string,
+): boolean {
+  return isSufficientAccess(
+    permissionAccess(have, permission),
+    permissionAccess(want, permission),
+  );
 }
 
 export function effectivePermissions(

@@ -28,6 +28,7 @@ import type {
 import type { ProvisionResult } from "./type/provision-result.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
+import { permissionsFor } from "./work-permissions.js";
 
 export type ReconcileDashboards = (
   context: Context,
@@ -78,7 +79,10 @@ export function createReconcileDashboards(
 
           return true;
         },
-        findProvisionerOctokit(discovered.requester),
+        findProvisionerOctokit({
+          target: discovered.requester,
+          permissions: permissionsFor("dashboard"),
+        }),
       );
 
       if (result.type === "FAILED") {

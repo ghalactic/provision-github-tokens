@@ -59,7 +59,7 @@ it("handles GitHub API errors when provisioning org-level Dependabot secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -151,7 +151,7 @@ it("handles unexpected errors when provisioning org-level Dependabot secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -247,7 +247,7 @@ it("can provision org-level Dependabot secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -341,7 +341,7 @@ it("handles GitHub API errors when provisioning repo-level Dependabot secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoADependabotKey = await createTestKeyPair(
@@ -438,7 +438,7 @@ it("handles unexpected errors when provisioning repo-level Dependabot secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoADependabotKey = await createTestKeyPair(
@@ -539,7 +539,7 @@ it("can provision repo-level Dependabot secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoADependabotKey = await createTestKeyPair(

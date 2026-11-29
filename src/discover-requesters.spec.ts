@@ -41,7 +41,7 @@ it("discovers requesters in a single account", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -148,7 +148,7 @@ it("discovers requesters in reference order", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -217,8 +217,8 @@ it("discovers requesters in multiple account", async () => {
     );
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountB, "selected"]]],
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { contents: "read" }, [[accountB, "selected"]]],
     );
 
   const appRegistry = createTestAppRegistry(
@@ -325,8 +325,8 @@ it("only discovers requesters once when multiple providers can access them", asy
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", {}, [[accountA, "selected"]]],
-      ["App B", {}, [[accountA, "selected"]]],
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { contents: "read" }, [[accountA, "selected"]]],
     );
 
   const appRegistry = createTestAppRegistry(
@@ -440,7 +440,10 @@ it("fails over when listing commits fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -501,7 +504,10 @@ it("fails over when reading the config fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -562,7 +568,10 @@ it("doesn't fail over when the config no longer exists", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -617,7 +626,10 @@ it("throws when every provisioner fails", async () => {
     ["repo-a"],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { contents: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -667,7 +679,7 @@ it("skips requesters with invalid configuration", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 
@@ -791,7 +803,7 @@ it("skips requesters with invalid YAML configuration", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 
@@ -872,7 +884,7 @@ it("skips requesters whose config no longer exists", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { contents: "read" },
     [[orgA, "selected"]],
   ]);
 

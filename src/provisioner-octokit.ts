@@ -1,9 +1,9 @@
-import type { AppRegistry, InstallationRegistration } from "./app-registry.js";
-import {
-  isEnvRef,
-  isRepoRef,
-  type AccountOrRepoOrEnvReference,
-} from "./github-reference.js";
+import type {
+  AppRegistry,
+  InstallationRegistration,
+  ProvisionerQuery,
+} from "./app-registry.js";
+import { isEnvRef, isRepoRef } from "./github-reference.js";
 import type { Octokit, OctokitFactory } from "./octokit.js";
 import { orderCandidates } from "./order-candidates.js";
 import type { AppInput } from "./type/input.js";
@@ -14,7 +14,7 @@ export type ProvisionerCandidate = {
 };
 
 export type FindProvisionerOctokit = (
-  target: AccountOrRepoOrEnvReference,
+  query: ProvisionerQuery,
 ) => ProvisionerCandidate[];
 
 export function createFindProvisionerOctokit(
@@ -22,10 +22,10 @@ export function createFindProvisionerOctokit(
   appRegistry: AppRegistry,
   appsInput: AppInput[],
 ): FindProvisionerOctokit {
-  return (target) => {
+  return (query) => {
     const regs = orderCandidates(
-      provisionerWorkKey(target),
-      appRegistry.findProvisionersForAccountOrRepo(target),
+      provisionerWorkKey(query),
+      appRegistry.findProvisioners(query),
       (reg) => reg.installation.app_id,
     );
     const candidates: ProvisionerCandidate[] = [];
@@ -45,7 +45,7 @@ export function createFindProvisionerOctokit(
   };
 }
 
-function provisionerWorkKey(target: AccountOrRepoOrEnvReference): string {
+function provisionerWorkKey({ target }: ProvisionerQuery): string {
   return JSON.stringify([
     target.account,
     isRepoRef(target) ? target.repo : undefined,

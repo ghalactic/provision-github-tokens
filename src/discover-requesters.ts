@@ -14,6 +14,7 @@ import { pluralize } from "./pluralize.js";
 import type { FindProvisionerOctokit } from "./provisioner-octokit.js";
 import { tryEach } from "./try-each.js";
 import type { RequesterConfig } from "./type/requester-config.js";
+import { permissionsFor } from "./work-permissions.js";
 
 const CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
 
@@ -52,7 +53,10 @@ export async function discoverRequesters(
 
         return true;
       },
-      findProvisionerOctokit(requester),
+      findProvisionerOctokit({
+        target: requester,
+        permissions: permissionsFor("requesterConfig"),
+      }),
     );
 
     if (result.type === "FAILED") {

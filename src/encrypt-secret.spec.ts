@@ -19,6 +19,7 @@ import {
 } from "../test/provision-request.js";
 import { createTestRepoRegistry } from "../test/repo-registry.js";
 import { createEncryptSecret } from "./encrypt-secret.js";
+import { permissionsFor } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -37,7 +38,7 @@ it("can encrypt secrets for all secret types", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { metadata: "read" },
+    { organization_secrets: "write" },
     [[accountA]],
   ]);
   const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
@@ -46,7 +47,10 @@ it("can encrypt secrets for all secret types", async () => {
     installations: [[appAInstallationA, [repoA]]],
   });
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
-  const octokit = findProvisionerOctokit({ account: "org-a" })[0].octokit;
+  const octokit = findProvisionerOctokit({
+    target: { account: "org-a" },
+    permissions: permissionsFor("secretWrite.actions.account"),
+  })[0].octokit;
 
   const orgAActionsKey = await createTestKeyPair("1111");
   const orgAAgentsKey = await createTestKeyPair("9999");
@@ -218,7 +222,7 @@ it("reuses an encrypted payload for the same target", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { metadata: "read" },
+    { organization_secrets: "write" },
     [[accountA]],
   ]);
   const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
@@ -227,7 +231,10 @@ it("reuses an encrypted payload for the same target", async () => {
     installations: [[appAInstallationA, [repoA]]],
   });
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
-  const octokit = findProvisionerOctokit({ account: "org-a" })[0].octokit;
+  const octokit = findProvisionerOctokit({
+    target: { account: "org-a" },
+    permissions: permissionsFor("secretWrite.actions.account"),
+  })[0].octokit;
 
   __setOrgKeys("org-a", { actions: await createTestKeyPair("1111") });
 

@@ -59,7 +59,7 @@ it("handles GitHub API errors when provisioning org-level Codespaces secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountACodespacesKey = await createTestKeyPair("codespaces.account-a");
@@ -151,7 +151,7 @@ it("handles unexpected errors when provisioning org-level Codespaces secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountACodespacesKey = await createTestKeyPair("codespaces.account-a");
@@ -247,7 +247,7 @@ it("can provision org-level Codespaces secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountACodespacesKey = await createTestKeyPair("codespaces.account-a");
@@ -341,7 +341,7 @@ it("handles GitHub API errors when provisioning repo-level Codespaces secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoACodespacesKey = await createTestKeyPair(
@@ -438,7 +438,7 @@ it("handles unexpected errors when provisioning repo-level Codespaces secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoACodespacesKey = await createTestKeyPair(
@@ -539,7 +539,7 @@ it("can provision repo-level Codespaces secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_codespaces_secrets: "write", codespaces_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoACodespacesKey = await createTestKeyPair(

@@ -1,16 +1,20 @@
+import { debug } from "@actions/core";
 import { isSufficientAccess, isWriteAccess } from "./access-level.js";
 import {
   isRepoRef,
-  type AccountOrRepoReference,
-  type AccountReference,
-  type RepoReference,
+  type AccountOrRepoOrEnvReference,
 } from "./github-reference.js";
 import { anyPatternMatches, type Pattern } from "./pattern.js";
-import { isEmptyPermissions, permissionAccess } from "./permissions.js";
+import {
+  isEmptyPermissions,
+  missingPermissions,
+  permissionAccess,
+} from "./permissions.js";
 import type { RepoRegistry } from "./repo-registry.js";
 import type { TokenRequest } from "./token-request.js";
 import type { App, Installation, Repo } from "./type/github-api.js";
 import type { AppInputIssuer, AppInputProvisioner } from "./type/input.js";
+import type { Permissions } from "./type/permissions.js";
 
 export type AppRegistry = {
   readonly apps: Record<number, AppRegistration>;
@@ -23,13 +27,12 @@ export type AppRegistry = {
   resolveProvisionerAccounts: (patterns: Pattern[]) => string[];
   resolveProvisionerRepos: (patterns: Pattern[]) => string[];
   findIssuersForRequest: (request: TokenRequest) => InstallationRegistration[];
-  findProvisionersForAccount: (
-    account: AccountReference,
-  ) => InstallationRegistration[];
-  findProvisionersForRepo: (repo: RepoReference) => InstallationRegistration[];
-  findProvisionersForAccountOrRepo: (
-    accountOrRepo: AccountOrRepoReference,
-  ) => InstallationRegistration[];
+  findProvisioners: (query: ProvisionerQuery) => InstallationRegistration[];
+};
+
+export type ProvisionerQuery = {
+  target: AccountOrRepoOrEnvReference;
+  permissions: Permissions;
 };
 
 export type AppRegistration = {
@@ -219,39 +222,52 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
       return found;
     },
 
-    findProvisionersForAccount,
-    findProvisionersForRepo,
+    findProvisioners: ({ target, permissions }) => {
+      const repoName = isRepoRef(target)
+        ? `${target.account}/${target.repo}`
+        : undefined;
+      const candidates = repoName
+        ? Array.from(provisionersByRepo[repoName] ?? [])
+        : Object.values(provisioners);
+      const found: InstallationRegistration[] = [];
 
-    findProvisionersForAccountOrRepo: (target) => {
-      return isRepoRef(target)
-        ? findProvisionersForRepo(target)
-        : findProvisionersForAccount(target);
-    },
-  };
+      for (const instReg of candidates) {
+        const { installation } = instReg;
 
-  function findProvisionersForAccount(
-    account: AccountReference,
-  ): InstallationRegistration[] {
-    const found: InstallationRegistration[] = [];
+        if (accountsByInstallation[installation.id] !== target.account) {
+          continue;
+        }
 
-    for (const installationId in provisioners) {
-      const instReg = provisioners[installationId];
+        if (installation.suspended_at) {
+          debug(
+            `Skipping suspended provisioner app ${installation.app_id} ` +
+              `installation ${installation.id}`,
+          );
 
-      if (accountsByInstallation[installationId] === account.account) {
+          continue;
+        }
+
+        const missing = missingPermissions(
+          installation.permissions,
+          permissions,
+        );
+
+        if (Object.keys(missing).length > 0) {
+          debug(
+            `Skipping provisioner app ${installation.app_id} ` +
+              `installation ${installation.id} ` +
+              `because it's missing permissions ${JSON.stringify(missing)}`,
+          );
+
+          continue;
+        }
+
         found.push(instReg);
       }
-    }
 
-    return found;
-  }
-
-  function findProvisionersForRepo(
-    repo: RepoReference,
-  ): InstallationRegistration[] {
-    const found = provisionersByRepo[`${repo.account}/${repo.repo}`];
-
-    return found ? Array.from(found) : [];
-  }
+      return found;
+    },
+  };
 
   function appRegForInstReg(
     instReg: InstallationRegistration,

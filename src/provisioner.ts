@@ -9,6 +9,8 @@ import {
   isEnvironmentProvisionRequestTarget,
   isRepoProvisionRequestTarget,
   type AccountSecretVisibility,
+  type GitHubAccountProvisionRequestTarget,
+  type GitHubRepoProvisionRequestTarget,
   type ProvisionRequestTarget,
 } from "./provision-request.js";
 import {
@@ -29,6 +31,7 @@ import type {
   TokenCreationCreatedResult,
   TokenCreationResult,
 } from "./type/token-creation-result.js";
+import { permissionsFor, type WorkUnit } from "./work-permissions.js";
 
 export type Provisioner = (
   tokens: Map<TokenAuthResult, TokenCreationResult>,
@@ -132,7 +135,10 @@ export function createProvisioner(
     name: string,
     requestTarget: ProvisionRequestTarget,
   ): Promise<ProvisionResult> {
-    const candidates = findProvisionerOctokit(requestTarget.target);
+    const candidates = findProvisionerOctokit({
+      target: requestTarget.target,
+      permissions: permissionsFor(secretWriteUnit(requestTarget)),
+    });
 
     if (candidates.length < 1) return { type: "NO_PROVISIONER" };
 
@@ -322,4 +328,26 @@ function toProvisionAttempts(
   }
 
   return attempts;
+}
+
+const REPO_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.repo",
+  agents: "secretWrite.agents.repo",
+  codespaces: "secretWrite.codespaces.repo",
+  dependabot: "secretWrite.dependabot.repo",
+} satisfies Record<GitHubRepoProvisionRequestTarget["type"], WorkUnit>;
+
+const ACCOUNT_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.account",
+  agents: "secretWrite.agents.account",
+  codespaces: "secretWrite.codespaces.account",
+  dependabot: "secretWrite.dependabot.account",
+} satisfies Record<GitHubAccountProvisionRequestTarget["type"], WorkUnit>;
+
+function secretWriteUnit(target: ProvisionRequestTarget): WorkUnit {
+  if (target.type === "environment") return "secretWrite.environment";
+
+  return isRepoProvisionRequestTarget(target)
+    ? REPO_SECRET_WRITE_UNITS[target.type]
+    : ACCOUNT_SECRET_WRITE_UNITS[target.type];
 }

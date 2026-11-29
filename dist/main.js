@@ -60311,17 +60311,26 @@ function isEmptyPermissions(permissions) {
   return true;
 }
 function isSufficientPermissions(have, want) {
-  const permissions = Object.keys(want);
   if (isEmptyPermissions(want)) throw new Error("Empty permissions");
-  for (const permission of permissions) {
-    if (!isSufficientAccess(
-      permissionAccess(have, permission),
-      permissionAccess(want, permission)
-    )) {
-      return false;
-    }
+  for (const permission of Object.keys(want)) {
+    if (!isPermissionSufficient(have, want, permission)) return false;
   }
   return true;
+}
+function missingPermissions(have, want) {
+  const missing = {};
+  for (const permission of Object.keys(want)) {
+    if (!isPermissionSufficient(have, want, permission)) {
+      missing[permission] = permissionAccess(want, permission);
+    }
+  }
+  return missing;
+}
+function isPermissionSufficient(have, want, permission) {
+  return isSufficientAccess(
+    permissionAccess(have, permission),
+    permissionAccess(want, permission)
+  );
 }
 function effectivePermissions(permissions) {
   const entries = [];
@@ -60460,26 +60469,36 @@ function createAppRegistry(repoRegistry) {
       }
       return found;
     },
-    findProvisionersForAccount,
-    findProvisionersForRepo,
-    findProvisionersForAccountOrRepo: (target) => {
-      return isRepoRef(target) ? findProvisionersForRepo(target) : findProvisionersForAccount(target);
-    }
-  };
-  function findProvisionersForAccount(account) {
-    const found = [];
-    for (const installationId in provisioners) {
-      const instReg = provisioners[installationId];
-      if (accountsByInstallation[installationId] === account.account) {
+    findProvisioners: ({ target, permissions }) => {
+      const repoName = isRepoRef(target) ? `${target.account}/${target.repo}` : void 0;
+      const candidates2 = repoName ? Array.from(provisionersByRepo[repoName] ?? []) : Object.values(provisioners);
+      const found = [];
+      for (const instReg of candidates2) {
+        const { installation } = instReg;
+        if (accountsByInstallation[installation.id] !== target.account) {
+          continue;
+        }
+        if (installation.suspended_at) {
+          debug(
+            `Skipping suspended provisioner app ${installation.app_id} installation ${installation.id}`
+          );
+          continue;
+        }
+        const missing = missingPermissions(
+          installation.permissions,
+          permissions
+        );
+        if (Object.keys(missing).length > 0) {
+          debug(
+            `Skipping provisioner app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
+          );
+          continue;
+        }
         found.push(instReg);
       }
+      return found;
     }
-    return found;
-  }
-  function findProvisionersForRepo(repo) {
-    const found = provisionersByRepo[`${repo.account}/${repo.repo}`];
-    return found ? Array.from(found) : [];
-  }
+  };
   function appRegForInstReg(instReg) {
     const appReg = appsByInstallation[instReg.installation.id];
     if (!appReg) {
@@ -74020,6 +74039,130 @@ async function tryEach(fn, shouldTryNext, candidates2) {
   return { type: "FAILED", failures, exhausted: true };
 }
 
+// src/data/generated.work-permissions.v1.json
+var generated_work_permissions_v1_default = {
+  $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
+  apiVersion: "2026-03-10",
+  unit: {
+    dashboard: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/issues",
+        "POST /repos/{owner}/{repo}/issues",
+        "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
+        "GET /repos/{owner}/{repo}/issues/{issue_number}/comments",
+        "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
+        "POST /repos/{owner}/{repo}/labels"
+      ],
+      permissions: {
+        issues: "write"
+      }
+    },
+    environmentList: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/environments"
+      ],
+      permissions: {
+        actions: "read"
+      }
+    },
+    requesterConfig: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/commits",
+        "GET /repos/{owner}/{repo}/contents/{path}"
+      ],
+      permissions: {
+        contents: "read"
+      }
+    },
+    "secretWrite.actions.account": {
+      endpoints: [
+        "GET /orgs/{org}/actions/secrets/public-key",
+        "PUT /orgs/{org}/actions/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_secrets: "write"
+      }
+    },
+    "secretWrite.actions.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/actions/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/actions/secrets/{secret_name}"
+      ],
+      permissions: {
+        secrets: "write"
+      }
+    },
+    "secretWrite.agents.account": {
+      endpoints: [
+        "GET /orgs/{org}/agents/secrets/public-key",
+        "PUT /orgs/{org}/agents/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_agent_secrets: "write"
+      }
+    },
+    "secretWrite.agents.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/agents/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/agents/secrets/{secret_name}"
+      ],
+      permissions: {
+        agent_secrets: "write"
+      }
+    },
+    "secretWrite.codespaces.account": {
+      endpoints: [
+        "GET /orgs/{org}/codespaces/secrets/public-key",
+        "PUT /orgs/{org}/codespaces/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_codespaces_secrets: "write"
+      }
+    },
+    "secretWrite.codespaces.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/codespaces/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/codespaces/secrets/{secret_name}"
+      ],
+      permissions: {
+        codespaces_secrets: "write"
+      }
+    },
+    "secretWrite.dependabot.account": {
+      endpoints: [
+        "GET /orgs/{org}/dependabot/secrets/public-key",
+        "PUT /orgs/{org}/dependabot/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_dependabot_secrets: "write"
+      }
+    },
+    "secretWrite.dependabot.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/dependabot/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/dependabot/secrets/{secret_name}"
+      ],
+      permissions: {
+        dependabot_secrets: "write"
+      }
+    },
+    "secretWrite.environment": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/environments/{environment_name}/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/environments/{environment_name}/secrets/{secret_name}"
+      ],
+      permissions: {
+        environments: "write"
+      }
+    }
+  }
+};
+
+// src/work-permissions.ts
+function permissionsFor(workUnit) {
+  return generated_work_permissions_v1_default.unit[workUnit].permissions;
+}
+
 // src/discover-requesters.ts
 var CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
 async function discoverRequesters(findProvisionerOctokit, appRegistry) {
@@ -74039,7 +74182,10 @@ async function discoverRequesters(findProvisionerOctokit, appRegistry) {
         );
         return true;
       },
-      findProvisionerOctokit(requester)
+      findProvisionerOctokit({
+        target: requester,
+        permissions: permissionsFor("requesterConfig")
+      })
     );
     if (result.type === "FAILED") {
       const errors = [];
@@ -121102,7 +121248,10 @@ function createEnvironmentResolver(findProvisionerOctokit) {
   async function repoEnvs(repo) {
     const repoName = repoRefToString(repo);
     if (envsByRepo[repoName]) return envsByRepo[repoName];
-    const found = findProvisionerOctokit(repo);
+    const found = findProvisionerOctokit({
+      target: repo,
+      permissions: permissionsFor("environmentList")
+    });
     if (found.length < 1) {
       throw new Error(`No provisioners found for repo ${repoName}`);
     }
@@ -121488,10 +121637,10 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
 
 // src/provisioner-octokit.ts
 function createFindProvisionerOctokit(octokitFactory, appRegistry, appsInput) {
-  return (target) => {
+  return (query) => {
     const regs = orderCandidates(
-      provisionerWorkKey(target),
-      appRegistry.findProvisionersForAccountOrRepo(target),
+      provisionerWorkKey(query),
+      appRegistry.findProvisioners(query),
       (reg) => reg.installation.app_id
     );
     const candidates2 = [];
@@ -121508,7 +121657,7 @@ function createFindProvisionerOctokit(octokitFactory, appRegistry, appsInput) {
     return candidates2;
   };
 }
-function provisionerWorkKey(target) {
+function provisionerWorkKey({ target }) {
   return JSON.stringify([
     target.account,
     isRepoRef(target) ? target.repo : void 0,
@@ -121690,7 +121839,10 @@ Secret #${i2}:
     return provisionResults;
   };
   async function provisionToTarget(tokenResult, name, requestTarget) {
-    const candidates2 = findProvisionerOctokit(requestTarget.target);
+    const candidates2 = findProvisionerOctokit({
+      target: requestTarget.target,
+      permissions: permissionsFor(secretWriteUnit(requestTarget))
+    });
     if (candidates2.length < 1) return { type: "NO_PROVISIONER" };
     const result = await tryEach(
       async (candidate) => {
@@ -121838,6 +121990,22 @@ function toProvisionAttempts(failures) {
     );
   }
   return attempts;
+}
+var REPO_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.repo",
+  agents: "secretWrite.agents.repo",
+  codespaces: "secretWrite.codespaces.repo",
+  dependabot: "secretWrite.dependabot.repo"
+};
+var ACCOUNT_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.account",
+  agents: "secretWrite.agents.account",
+  codespaces: "secretWrite.codespaces.account",
+  dependabot: "secretWrite.dependabot.account"
+};
+function secretWriteUnit(target) {
+  if (target.type === "environment") return "secretWrite.environment";
+  return isRepoProvisionRequestTarget(target) ? REPO_SECRET_WRITE_UNITS[target.type] : ACCOUNT_SECRET_WRITE_UNITS[target.type];
 }
 
 // src/provision-auth-explainer/markdown.ts
@@ -122969,7 +123137,10 @@ function createReconcileDashboards(findProvisionerOctokit) {
           );
           return true;
         },
-        findProvisionerOctokit(discovered.requester)
+        findProvisionerOctokit({
+          target: discovered.requester,
+          permissions: permissionsFor("dashboard")
+        })
       );
       if (result.type === "FAILED") {
         error(`Failed to reconcile dashboard for ${repoName}`);

@@ -37,7 +37,7 @@ it("resolves environment names for a repo", async () => {
     ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { actions: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -95,7 +95,10 @@ it("fails over to the next provisioner when listing fails", async () => {
     [["repo-a", ["env-a1"]]],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { actions: "read" }, [[accountA]]],
+      ["App B", { actions: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -144,7 +147,10 @@ it("throws an aggregate error after every provisioner fails", async () => {
     [["repo-a", ["env-a1"]]],
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
-    createTestApps(["App A", {}, [[accountA]]], ["App B", {}, [[accountA]]]);
+    createTestApps(
+      ["App A", { actions: "read" }, [[accountA]]],
+      ["App B", { actions: "read" }, [[accountA]]],
+    );
 
   const appRegistry = createTestAppRegistry(
     createTestRepoRegistry(),
@@ -200,7 +206,7 @@ it("throws if no provisioner is found", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { actions: "read" },
     [[accountA, "selected"]],
   ]);
 
@@ -220,4 +226,52 @@ it("throws if no provisioner is found", async () => {
       [createNamePattern("*")],
     ),
   ).rejects.toThrow("No provisioners found for repo org-a/repo-a");
+});
+
+it("skips installations without permission to list environments", async () => {
+  const [[accountA, [repoA], [[envA1]]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    [["repo-a", ["env-a1"]]],
+  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationB]]] =
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA]]],
+      ["App B", { actions: "read" }, [[accountA]]],
+    );
+
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationB, [repoA]]],
+    },
+  );
+
+  __setEnvironments([[repoA, [envA1]]]);
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+
+  const environmentResolver = createEnvironmentResolver(findProvisionerOctokit);
+
+  expect(
+    await environmentResolver.resolveEnvironments(
+      { account: "org-a", repo: "repo-a" },
+      [createNamePattern("*")],
+    ),
+  ).toEqual(["env-a1"]);
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 947161494 installation 4101978852 because it's missing permissions {"actions":"read"}
+    ::debug::Repo org-a/repo-a has environments ["env-a1"]
+    ::debug::Environment patterns ["*"] for org-a/repo-a resolved to ["env-a1"]
+    "
+  `);
 });

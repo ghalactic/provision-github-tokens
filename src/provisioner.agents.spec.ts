@@ -56,7 +56,7 @@ it("handles GitHub API errors when provisioning org-level Agents secrets", async
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAAgentsKey = await createTestKeyPair("agents.account-a");
@@ -148,7 +148,7 @@ it("handles unexpected errors when provisioning org-level Agents secrets", async
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAAgentsKey = await createTestKeyPair("agents.account-a");
@@ -244,7 +244,7 @@ it("can provision org-level Agents secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountAAgentsKey = await createTestKeyPair("agents.account-a");
@@ -338,7 +338,7 @@ it("handles GitHub API errors when provisioning repo-level Agents secrets", asyn
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAAgentsKey = await createTestKeyPair(
@@ -435,7 +435,7 @@ it("handles unexpected errors when provisioning repo-level Agents secrets", asyn
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAAgentsKey = await createTestKeyPair(
@@ -536,7 +536,7 @@ it("can provision repo-level Agents secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    {},
+    { organization_agent_secrets: "write", agent_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoAAgentsKey = await createTestKeyPair(
