@@ -670,6 +670,74 @@ it("throws when every provisioner fails", async () => {
   `);
 });
 
+it("discovers a requester with the eligible provisioner", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { contents: "read" }, [[accountA, "selected"]]],
+      ["App B", { metadata: "read" }, [[accountA, "selected"]]],
+    );
+
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
+
+  __setCommits(repoA.full_name, [
+    createTestCommit("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Add config", [
+      ".github/ghalactic/provision-github-tokens.yml",
+    ]),
+  ]);
+  __setFiles(repoA.full_name, {
+    ".github/ghalactic/provision-github-tokens.yml": {
+      content: `
+          tokens:
+            tokenA:
+              repos: [repo-a]
+              permissions: { metadata: read }`,
+      sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    },
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+
+  const discovered = await discoverRequesters(
+    findProvisionerOctokit,
+    appRegistry,
+  );
+
+  expect(discovered).toEqual([
+    {
+      requester: { account: "org-a", repo: "repo-a" },
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      config: expect.objectContaining({}) as RequesterConfig,
+    },
+  ]);
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 571481606 installation 3349170939 because it's missing permissions {"contents":"read"}
+    ::debug::Discovered requester org-a/repo-a
+    ::debug::Requester org-a/repo-a has 1 token declaration ["tokenA"]
+    ::debug::Requester org-a/repo-a has 0 secret declarations []
+    Discovered 1 requester
+    "
+  `);
+});
+
 it("skips requesters when no provisioner can read their config", async () => {
   const [[accountA, [repoA]]] = createTestInstallationAccounts([
     "Organization",

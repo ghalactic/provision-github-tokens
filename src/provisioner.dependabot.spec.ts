@@ -59,7 +59,7 @@ it("handles GitHub API errors when provisioning org-level Dependabot secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
+    { organization_dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -151,7 +151,7 @@ it("handles unexpected errors when provisioning org-level Dependabot secrets", a
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
+    { organization_dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -247,7 +247,7 @@ it("can provision org-level Dependabot secrets", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
+    { organization_dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountADependabotKey = await createTestKeyPair("dependabot.account-a");
@@ -341,7 +341,7 @@ it("handles GitHub API errors when provisioning repo-level Dependabot secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
+    { dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoADependabotKey = await createTestKeyPair(
@@ -438,7 +438,7 @@ it("handles unexpected errors when provisioning repo-level Dependabot secrets", 
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
+    { dependabot_secrets: "write" },
     [[accountA, "selected"]],
   ]);
   const accountARepoADependabotKey = await createTestKeyPair(
@@ -537,11 +537,15 @@ it("can provision repo-level Dependabot secrets", async () => {
     "account-a",
     [["repo-a", ["env-a"]]],
   ]);
-  const [[appA, [appAInstallationA]]] = createTestApps([
-    "App A",
-    { organization_dependabot_secrets: "write", dependabot_secrets: "write" },
-    [[accountA, "selected"]],
-  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { dependabot_secrets: "write" }, [[accountA, "selected"]]],
+      [
+        "App B",
+        { organization_dependabot_secrets: "write" },
+        [[accountA, "selected"]],
+      ],
+    );
   const accountARepoADependabotKey = await createTestKeyPair(
     "dependabot.account-a/repo-a",
   );
@@ -551,11 +555,19 @@ it("can provision repo-level Dependabot secrets", async () => {
     dependabot: accountARepoADependabotKey,
   });
 
-  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
-    app: appA,
-    provisioner: true,
-    installations: [[appAInstallationA, [repoA]]],
-  });
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
 
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
   const encryptSecret = vi.fn(createEncryptSecret());
@@ -615,7 +627,8 @@ it("can provision repo-level Dependabot secrets", async () => {
     dependabot: { SECRET_A: "<token-a>" },
   });
   expect(__getOutput()).toMatchInlineSnapshot(`
-    "::debug::Trying provisioner app 947161494 installation 2133206579
+    "::debug::Skipping provisioner app 571481606 installation 1539634462 because it's missing permissions {"dependabot_secrets":"write"}
+    ::debug::Trying provisioner app 947161494 installation 2133206579
 
     Secret #1:
 

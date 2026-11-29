@@ -468,6 +468,83 @@ it("doesn't provision secrets when no suitable provisioners are found", async ()
   ).toMatchFileSnapshot(join(fixturesPath, "no-provisioner/a.md"));
 });
 
+it("doesn't provision when only a provisioner without the permission can reach the target", async () => {
+  const [[accountA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "account-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { organization_secrets: "write" },
+    [[accountA, "selected"]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+  const encryptSecret = vi.fn(createEncryptSecret());
+
+  const provisionSecrets = createProvisioner(
+    findProvisionerOctokit,
+    encryptSecret,
+  );
+
+  const tokenAuthResult = createTestTokenAuthResult();
+  const tokenResults = new Map([
+    [
+      tokenAuthResult,
+      createTestTokenCreationCreatedResult({
+        token: { token: "<token-a>", expires_at: "2001-02-03T04:05:06Z" },
+      }),
+    ],
+  ]);
+
+  const target = createTestRepoProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "repo-a",
+    "private",
+  );
+  const targetResult = createTestProvisionAuthTargetResult({
+    target,
+    tokenAuthResult,
+  });
+
+  const [[, targetResults]] = await provisionSecrets(tokenResults, [
+    {
+      request: createTestProvisionRequest({
+        secretDec: createTestSecretDec({
+          github: { repos: { "account-a/repo-a": { actions: true } } },
+        }),
+        to: [target],
+      }),
+      results: [targetResult],
+      isMissingTargets: false,
+      isAllowed: true,
+    },
+  ]);
+
+  expect(targetResults.get(targetResult)).toEqual({ type: "NO_PROVISIONER" });
+  expect(encryptSecret).not.toHaveBeenCalled();
+  expect(__getRepoSecrets("account-a", "repo-a")).toBeUndefined();
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Skipping provisioner app 947161494 installation 2133206579 because it's missing permissions {"secrets":"write"}
+
+    Secret #1:
+
+    ❌ Secret SECRET_A wasn't provisioned for repo account-a/repo-a:
+      ❌ No suitable provisioner for GitHub Actions secret in account-a/repo-a
+
+    "
+  `);
+});
+
 it("doesn't provision secrets when target provisioning fails with a GitHub API error", async () => {
   const [[accountA, [repoA], [[envA]]]] = createTestInstallationAccounts([
     "Organization",

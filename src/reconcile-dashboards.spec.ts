@@ -59,17 +59,25 @@ it("creates a dashboard when there are config issues", async () => {
     "org-a",
     ["repo-a"],
   ]);
-  const [[appA, [appAInstallationA]]] = createTestApps([
-    "App A",
-    { issues: "write" },
-    [[orgA, "selected"]],
-  ]);
+  const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
+    createTestApps(
+      ["App A", { issues: "write" }, [[orgA, "selected"]]],
+      ["App B", { metadata: "read" }, [[orgA, "selected"]]],
+    );
 
-  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
-    app: appA,
-    provisioner: true,
-    installations: [[appAInstallationA, [repoA]]],
-  });
+  const appRegistry = createTestAppRegistry(
+    createTestRepoRegistry(),
+    {
+      app: appA,
+      provisioner: true,
+      installations: [[appAInstallationA, [repoA]]],
+    },
+    {
+      app: appB,
+      provisioner: true,
+      installations: [[appBInstallationA, [repoA]]],
+    },
+  );
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
   const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
 
@@ -107,6 +115,7 @@ it("creates a dashboard when there are config issues", async () => {
 
   expect(__getOutput()).toMatchInlineSnapshot(`
     "::debug::Reconciling token dashboards
+    ::debug::Skipping provisioner app 571481606 installation 3349170939 because it's missing permissions {"issues":"write"}
     ::debug::Found 0 open dashboards in org-a/repo-a
     ::debug::Created dashboard label in org-a/repo-a
     Created dashboard https://github.example.com/org-a/repo-a/issues/1
