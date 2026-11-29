@@ -47,7 +47,7 @@ import type { AccountSecretSelectedRepos } from "./provision-request.js";
 import { createProvisioner } from "./provisioner.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
-import { permissionsFor } from "./work-permissions.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -2113,7 +2113,7 @@ it("keeps a provision target on the same provisioner across runs", async () => {
 
   const [expected] = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
   const [[, firstTargetResults]] = await provisionSecrets(tokenResults, [
     {
@@ -2214,7 +2214,7 @@ it("fails over when a provisioner can't fetch the public key", async () => {
   ]);
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[authResult, targetResults]] = await provisionSecrets(tokenResults, [
@@ -2308,7 +2308,7 @@ it("fails over when a provisioner can't write the secret", async () => {
   ]);
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[, targetResults]] = await provisionSecrets(tokenResults, [
@@ -2396,7 +2396,7 @@ it("fails after every provisioner fails", async () => {
   ]);
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[authResult, targetResults]] = await provisionSecrets(tokenResults, [
@@ -2506,7 +2506,7 @@ it("doesn't let the secret type affect provisioner affinity", async () => {
   ]);
   const [expected] = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[, targetResults]] = await provisionSecrets(tokenResults, [
@@ -2600,7 +2600,7 @@ it("explains a secret provisioned after falling back to another provisioner for 
 
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
@@ -2709,7 +2709,7 @@ it("explains every provisioner attempt when encryption fails for all", async () 
 
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
@@ -2819,7 +2819,7 @@ it("explains a secret provisioned after falling back to another provisioner for 
 
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [
@@ -2930,7 +2930,7 @@ it("explains every provisioner attempt when the write fails for all", async () =
 
   const candidates = findProvisionerOctokit({
     target: { account: "account-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   });
 
   const [[resultA, targetResultsA]] = await provisionSecrets(tokenResults, [

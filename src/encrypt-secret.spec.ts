@@ -19,7 +19,7 @@ import {
 } from "../test/provision-request.js";
 import { createTestRepoRegistry } from "../test/repo-registry.js";
 import { createEncryptSecret } from "./encrypt-secret.js";
-import { permissionsFor } from "./work-permissions.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -49,7 +49,7 @@ it("can encrypt secrets for all secret types", async () => {
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
   const octokit = findProvisionerOctokit({
     target: { account: "org-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   })[0].octokit;
 
   const orgAActionsKey = await createTestKeyPair("1111");
@@ -233,7 +233,7 @@ it("reuses an encrypted payload for the same target", async () => {
   const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
   const octokit = findProvisionerOctokit({
     target: { account: "org-a" },
-    permissions: permissionsFor("secretWrite.actions.account"),
+    permissions: workPermissionsFor("secretWrite.actions.account"),
   })[0].octokit;
 
   __setOrgKeys("org-a", { actions: await createTestKeyPair("1111") });

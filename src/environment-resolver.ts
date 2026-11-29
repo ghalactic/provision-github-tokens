@@ -5,7 +5,7 @@ import { anyPatternMatches, type Pattern } from "./pattern.js";
 import type { FindProvisionerOctokit } from "./provisioner-octokit.js";
 import { tryEach } from "./try-each.js";
 import type { Environment } from "./type/github-api.js";
-import { permissionsFor } from "./work-permissions.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 export type EnvironmentResolver = {
   resolveEnvironments: (
@@ -43,7 +43,7 @@ export function createEnvironmentResolver(
 
     const found = findProvisionerOctokit({
       target: repo,
-      permissions: permissionsFor("environmentList"),
+      permissions: workPermissionsFor("environmentList"),
     });
     if (found.length < 1) {
       throw new Error(`No provisioners found for repo ${repoName}`);

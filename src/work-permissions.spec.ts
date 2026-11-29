@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
+import {
+  createTestAccountProvisionRequestTarget,
+  createTestEnvironmentProvisionRequestTarget,
+  createTestRepoProvisionRequestTarget,
+} from "../test/provision-request.js";
 import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
 import type { Permissions } from "./type/permissions.js";
-import { permissionsFor, type WorkUnit } from "./work-permissions.js";
+import {
+  secretWriteUnit,
+  workPermissionsFor,
+  type WorkUnit,
+} from "./work-permissions.js";
 
 it.each`
   workUnit                            | permissions
@@ -26,9 +35,49 @@ it.each`
     workUnit: WorkUnit;
     permissions: Permissions;
   }) => {
-    expect(permissionsFor(workUnit)).toEqual(permissions);
+    expect(workPermissionsFor(workUnit)).toEqual(permissions);
   },
 );
+
+it.each(["actions", "agents", "codespaces", "dependabot"] as const)(
+  "maps repo %s secrets to a repo work unit",
+  (type) => {
+    expect(
+      secretWriteUnit(
+        createTestRepoProvisionRequestTarget(
+          type,
+          "account-a",
+          "repo-a",
+          "private",
+        ),
+      ),
+    ).toBe(`secretWrite.${type}.repo`);
+  },
+);
+
+it.each(["actions", "agents", "codespaces", "dependabot"] as const)(
+  "maps account %s secrets to an account work unit",
+  (type) => {
+    expect(
+      secretWriteUnit(
+        createTestAccountProvisionRequestTarget(type, "account-a", "private"),
+      ),
+    ).toBe(`secretWrite.${type}.account`);
+  },
+);
+
+it("maps environment secrets to the environment work unit", () => {
+  expect(
+    secretWriteUnit(
+      createTestEnvironmentProvisionRequestTarget(
+        "account-a",
+        "repo-a",
+        "env-a",
+        "private",
+      ),
+    ),
+  ).toBe("secretWrite.environment");
+});
 
 it("has a case for every generated work unit", () => {
   expect(Object.keys(data.unit).toSorted()).toEqual([

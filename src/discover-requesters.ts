@@ -14,7 +14,7 @@ import { pluralize } from "./pluralize.js";
 import type { FindProvisionerOctokit } from "./provisioner-octokit.js";
 import { tryEach } from "./try-each.js";
 import type { RequesterConfig } from "./type/requester-config.js";
-import { permissionsFor } from "./work-permissions.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 const CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
 
@@ -37,7 +37,7 @@ export async function discoverRequesters(
     const repoName = repoRefToString(requester);
     const candidates = findProvisionerOctokit({
       target: requester,
-      permissions: permissionsFor("requesterConfig"),
+      permissions: workPermissionsFor("requesterConfig"),
     });
 
     if (candidates.length < 1) {

@@ -165,29 +165,7 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
         const instReg = issuers[installationId];
         const { installation, repos: installationRepos } = instReg;
 
-        if (accountsByInstallation[installationId] !== account) continue;
-
-        if (installation.suspended_at) {
-          debug(
-            `Skipping suspended issuer app ${installation.app_id} ` +
-              `installation ${installation.id}`,
-          );
-
-          continue;
-        }
-
-        const missing = missingPermissions(
-          installation.permissions,
-          permissions,
-        );
-
-        if (Object.keys(missing).length > 0) {
-          debug(
-            `Skipping issuer app ${installation.app_id} ` +
-              `installation ${installation.id} ` +
-              `because it's missing permissions ${JSON.stringify(missing)}`,
-          );
-
+        if (!isEligibleInstallation(instReg, account, permissions, "issuer")) {
           continue;
         }
 
@@ -247,33 +225,14 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
       const found: InstallationRegistration[] = [];
 
       for (const instReg of candidates) {
-        const { installation } = instReg;
-
-        if (accountsByInstallation[installation.id] !== target.account) {
-          continue;
-        }
-
-        if (installation.suspended_at) {
-          debug(
-            `Skipping suspended provisioner app ${installation.app_id} ` +
-              `installation ${installation.id}`,
-          );
-
-          continue;
-        }
-
-        const missing = missingPermissions(
-          installation.permissions,
-          permissions,
-        );
-
-        if (Object.keys(missing).length > 0) {
-          debug(
-            `Skipping provisioner app ${installation.app_id} ` +
-              `installation ${installation.id} ` +
-              `because it's missing permissions ${JSON.stringify(missing)}`,
-          );
-
+        if (
+          !isEligibleInstallation(
+            instReg,
+            target.account,
+            permissions,
+            "provisioner",
+          )
+        ) {
           continue;
         }
 
@@ -283,6 +242,40 @@ export function createAppRegistry(repoRegistry: RepoRegistry): AppRegistry {
       return found;
     },
   };
+
+  function isEligibleInstallation(
+    instReg: InstallationRegistration,
+    account: string,
+    permissions: Permissions,
+    designation: "issuer" | "provisioner",
+  ): boolean {
+    const { installation } = instReg;
+
+    if (accountsByInstallation[installation.id] !== account) return false;
+
+    if (installation.suspended_at) {
+      debug(
+        `Skipping suspended ${designation} app ${installation.app_id} ` +
+          `installation ${installation.id}`,
+      );
+
+      return false;
+    }
+
+    const missing = missingPermissions(installation.permissions, permissions);
+
+    if (Object.keys(missing).length > 0) {
+      debug(
+        `Skipping ${designation} app ${installation.app_id} ` +
+          `installation ${installation.id} ` +
+          `because it's missing permissions ${JSON.stringify(missing)}`,
+      );
+
+      return false;
+    }
+
+    return true;
+  }
 
   function appRegForInstReg(
     instReg: InstallationRegistration,

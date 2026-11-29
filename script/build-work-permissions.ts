@@ -95,7 +95,13 @@ const data = JSON.parse(await readFile(source, "utf8")) as PermissionData;
 const grants = indexGrants(data);
 const unit: Record<string, UnitPermissions> = {};
 
-for (const workUnit of Object.keys(UNIT_ENDPOINTS).toSorted()) {
+const workUnits: string[] = [];
+
+for (const workUnit of Object.keys(UNIT_ENDPOINTS)) workUnits.push(workUnit);
+
+workUnits.sort();
+
+for (const workUnit of workUnits) {
   unit[workUnit] = deriveUnit(workUnit, UNIT_ENDPOINTS[workUnit]);
 }
 
@@ -181,9 +187,15 @@ function deriveUnit(workUnit: string, endpoints: string[]): UnitPermissions {
   }
 
   if (common.size > 1) {
+    const families: string[] = [];
+
+    for (const family of common) families.push(family);
+
+    families.sort();
+
     throw new Error(
       `Work unit "${workUnit}" is granted by more than one permission ` +
-        `family (${Array.from(common).toSorted().join(", ")}). ` +
+        `family (${families.join(", ")}). ` +
         "Split it into units that each use one family.",
     );
   }

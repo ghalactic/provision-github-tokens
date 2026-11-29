@@ -28,7 +28,7 @@ import type {
 import type { ProvisionResult } from "./type/provision-result.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
-import { permissionsFor } from "./work-permissions.js";
+import { workPermissionsFor } from "./work-permissions.js";
 
 export type ReconcileDashboards = (
   context: Context,
@@ -63,7 +63,7 @@ export function createReconcileDashboards(
       const repoName = repoRefToString(discovered.requester);
       const candidates = findProvisionerOctokit({
         target: discovered.requester,
-        permissions: permissionsFor("dashboard"),
+        permissions: workPermissionsFor("dashboard"),
       });
 
       if (candidates.length < 1) {

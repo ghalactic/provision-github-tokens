@@ -105,6 +105,9 @@ provisioner for the work unit, installed on its target account, not suspended,
 reaching the required repos, and satisfying its work requirement. Selection
 orders eligible installations and fails over between them.
 
+**Work key**: The stable identity of a work unit used to order its eligible
+installations. _Avoid_: seed, hash
+
 **Work requirement**: What a work unit needs from an installation: its target,
 the repos it must reach, and the permissions it must hold. _Avoid_: capability
 
