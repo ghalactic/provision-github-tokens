@@ -9,6 +9,7 @@ export default defineConfig({
     "/dist/",
     "/out/",
     "/pnpm-lock.yaml",
+    "/src/data/work-permissions.json",
     "/src/schema/generated.*",
     "testdata/",
   ],

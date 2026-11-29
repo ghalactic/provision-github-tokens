@@ -73690,8 +73690,10 @@ function retry(octokit, octokitOptions) {
 }
 retry.VERSION = VERSION12;
 
-// src/octokit.ts
+// src/github-api-version.ts
 var GITHUB_API_VERSION = "2026-03-10";
+
+// src/octokit.ts
 var CustomOctokit = Octokit2.plugin(retry);
 function createOctokitFactory() {
   let actionOctokit;

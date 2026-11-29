@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#MISE description="Generate the work permission data from GitHub's App permissions"
+#MISE depends=["deps", "fetch:app-permissions"]
+
+node script/build-work-permissions.ts
