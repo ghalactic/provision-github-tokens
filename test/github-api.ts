@@ -106,6 +106,30 @@ export function createTestApps(
   });
 }
 
+export function createTestProvisionerPermissions(
+  targetType: "Organization" | "User",
+): Permissions {
+  const permissions: Permissions = {
+    issues: "write",
+    actions: "read",
+    contents: "read",
+    secrets: "write",
+    agent_secrets: "write",
+    codespaces_secrets: "write",
+    dependabot_secrets: "write",
+    environments: "write",
+  };
+
+  if (targetType === "Organization") {
+    permissions.organization_secrets = "write";
+    permissions.organization_agent_secrets = "write";
+    permissions.organization_codespaces_secrets = "write";
+    permissions.organization_dependabot_secrets = "write";
+  }
+
+  return permissions;
+}
+
 export function createTestInstallation(
   id: number,
   app: App,

@@ -224,8 +224,7 @@ function deriveScope(workUnit: string, endpoints: string[]): WorkUnitScope {
   let scope: WorkUnitScope | undefined;
 
   for (const endpoint of endpoints) {
-    const path = endpoint.slice(endpoint.indexOf(" ") + 1);
-    const endpointScope = scopeForPath(workUnit, endpoint, path);
+    const endpointScope = scopeForEndpoint(workUnit, endpoint);
 
     if (scope === undefined) {
       scope = endpointScope;
@@ -243,11 +242,9 @@ function deriveScope(workUnit: string, endpoints: string[]): WorkUnitScope {
   return scope;
 }
 
-function scopeForPath(
-  workUnit: string,
-  endpoint: string,
-  path: string,
-): WorkUnitScope {
+function scopeForEndpoint(workUnit: string, endpoint: string): WorkUnitScope {
+  const path = endpoint.slice(endpoint.indexOf(" ") + 1);
+
   if (path.startsWith("/orgs/")) return "organization";
   if (path.startsWith("/repos/")) return "repository";
 

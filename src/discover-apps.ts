@@ -65,11 +65,11 @@ async function discoverApp(
   appsInput: AppInput[],
   appInput: AppInput,
   appIndex: number,
-): Promise<AppDiscovery> {
+): Promise<InstallationsDiscovery> {
   if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
     debug(`Skipping discovery of disabled app ${appInput.appId}`);
 
-    return { successCount: 0, issueCount: 0 };
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
   }
 
   const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
@@ -91,7 +91,7 @@ async function discoverApp(
       },
     });
 
-    return { successCount: 0, issueCount: 0 };
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
   }
 
   /* istanbul ignore next - @preserve */
@@ -148,10 +148,7 @@ async function discoverApp(
     );
   }
 
-  return {
-    successCount: discovery.successCount,
-    issueCount: discovery.issueCount,
-  };
+  return discovery;
 }
 
 async function discoverInstallations(
@@ -342,11 +339,6 @@ function designation(appInput: AppInput): string {
 
 type DiscoverAppsResult = {
   installationIssueCount: number;
-};
-
-type AppDiscovery = {
-  successCount: number;
-  issueCount: number;
 };
 
 type InstallationsDiscovery = {

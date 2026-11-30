@@ -73992,7 +73992,7 @@ async function discoverApps(octokitFactory, appRegistry, appsInput) {
 async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, appIndex) {
   if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
     debug(`Skipping discovery of disabled app ${appInput.appId}`);
-    return { successCount: 0, issueCount: 0 };
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
   }
   const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
   let app;
@@ -74011,7 +74011,7 @@ async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, app
         warning(`App at index ${appIndex} not found - skipping`);
       }
     });
-    return { successCount: 0, issueCount: 0 };
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
   }
   if (!app) {
     debug(`App ${appInput.appId} can't access itself`);
@@ -74049,10 +74049,7 @@ async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, app
       `Failed to discover ${pluralize(discovery.failureCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
     );
   }
-  return {
-    successCount: discovery.successCount,
-    issueCount: discovery.issueCount
-  };
+  return discovery;
 }
 async function discoverInstallations(octokitFactory, appRegistry, appsInput, appInput, appOctokit, app, appIndex) {
   const installationPages = appOctokit.paginate.iterator(

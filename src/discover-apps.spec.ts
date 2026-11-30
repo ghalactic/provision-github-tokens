@@ -14,12 +14,12 @@ import {
   createTestApp,
   createTestApps,
   createTestInstallationAccounts,
+  createTestProvisionerPermissions,
 } from "../test/github-api.js";
 import { createAppRegistry } from "./app-registry.js";
 import { discoverApps } from "./discover-apps.js";
 import { createOctokitFactory } from "./octokit.js";
 import { createRepoRegistry } from "./repo-registry.js";
-import { expectedProvisionerPermissions } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -327,7 +327,7 @@ it("discovers provisioner-only installations", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    expectedProvisionerPermissions("Organization"),
+    createTestProvisionerPermissions("Organization"),
     [[orgA]],
   ]);
 
@@ -354,7 +354,7 @@ it("discovers provisioner-only installations", async () => {
     "::debug::Discovered app "App A" (app-a / 947161494)
     ::debug::App 947161494 is a token provisioner
     ::debug::Discovered app 947161494 installation 4101978852 for account org-a
-    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"write","agent_secrets":"write","codespaces_secrets":"write","dependabot_secrets":"write","environments":"write","organization_secrets":"write","organization_agent_secrets":"write","organization_codespaces_secrets":"write","organization_dependabot_secrets":"write"}
     ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App A"
     Discovered 1 installation of 1 app
@@ -441,8 +441,8 @@ it("discovers multiple apps", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", expectedProvisionerPermissions("Organization"), [[orgA]]],
-      ["App B", expectedProvisionerPermissions("Organization"), [[orgA]]],
+      ["App A", createTestProvisionerPermissions("Organization"), [[orgA]]],
+      ["App B", createTestProvisionerPermissions("Organization"), [[orgA]]],
     );
 
   __setApps([appA, appB]);
@@ -483,14 +483,14 @@ it("discovers multiple apps", async () => {
     ::debug::App 947161494 is a token issuer with no roles
     ::debug::App 947161494 is a token provisioner
     ::debug::Discovered app 947161494 installation 4101978852 for account org-a
-    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"write","agent_secrets":"write","codespaces_secrets":"write","dependabot_secrets":"write","environments":"write","organization_secrets":"write","organization_agent_secrets":"write","organization_codespaces_secrets":"write","organization_dependabot_secrets":"write"}
     ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App A"
     ::debug::Discovered app "App B" (app-b / 571481606)
     ::debug::App 571481606 is a token issuer with no roles
     ::debug::App 571481606 is a token provisioner
     ::debug::Discovered app 571481606 installation 3349170939 for account org-a
-    ::debug::Installation 3349170939 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
+    ::debug::Installation 3349170939 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"write","agent_secrets":"write","codespaces_secrets":"write","dependabot_secrets":"write","environments":"write","organization_secrets":"write","organization_agent_secrets":"write","organization_codespaces_secrets":"write","organization_dependabot_secrets":"write"}
     ::debug::Installation 3349170939 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App B"
     Discovered 2 installations of 2 apps
@@ -1051,7 +1051,7 @@ it("warns when a provisioner installation is missing permissions", async () => {
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
     {
-      ...expectedProvisionerPermissions("Organization"),
+      ...createTestProvisionerPermissions("Organization"),
       organization_secrets: undefined,
       secrets: "read",
     },
@@ -1089,7 +1089,7 @@ it("warns when a provisioner installation is missing permissions", async () => {
     ::debug::  - Is missing permissions:
     ::debug::    - organization_secrets: write
     ::debug::    - secrets: write
-    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"read","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"read","agent_secrets":"write","codespaces_secrets":"write","dependabot_secrets":"write","environments":"write","organization_agent_secrets":"write","organization_codespaces_secrets":"write","organization_dependabot_secrets":"write"}
     ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a"]
     ::debug::Discovered 1 installation of "App A"
     Discovered 1 installation of 1 app
@@ -1166,7 +1166,7 @@ it("reports suspension and missing permissions together", async () => {
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    expectedProvisionerPermissions("User"),
+    createTestProvisionerPermissions("User"),
     [[orgA]],
   ]);
   const suspended = {
@@ -1227,7 +1227,7 @@ it("does not expect organization permissions for user installations", async () =
   ]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    expectedProvisionerPermissions("User"),
+    createTestProvisionerPermissions("User"),
     [[userA]],
   ]);
 
@@ -1262,7 +1262,7 @@ it("treats unknown installation target types as repository scope", async () => {
   const [[userA]] = createTestInstallationAccounts(["User", 100, "user-a"]);
   const [[appA, [appAInstallationA]]] = createTestApps([
     "App A",
-    expectedProvisionerPermissions("User"),
+    createTestProvisionerPermissions("User"),
     [[userA]],
   ]);
   const installation = { ...appAInstallationA, target_type: "Enterprise" };
@@ -1302,7 +1302,7 @@ it("warns once for multiple installations with issues", async () => {
   const [[appA, [appAInstallationA, appAInstallationB]]] = createTestApps([
     "App A",
     {
-      ...expectedProvisionerPermissions("Organization"),
+      ...createTestProvisionerPermissions("Organization"),
       secrets: "read",
     },
     [[orgA], [orgB]],
