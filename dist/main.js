@@ -60479,19 +60479,19 @@ function createAppRegistry(repoRegistry) {
       return found;
     }
   };
-  function isEligibleInstallation(instReg, account, permissions, designation) {
+  function isEligibleInstallation(instReg, account, permissions, designation2) {
     const { installation } = instReg;
     if (accountsByInstallation[installation.id] !== account) return false;
     if (installation.suspended_at) {
       debug(
-        `Skipping suspended ${designation} app ${installation.app_id} installation ${installation.id}`
+        `Skipping suspended ${designation2} app ${installation.app_id} installation ${installation.id}`
       );
       return false;
     }
     const missing = missingPermissions(installation.permissions, permissions);
     if (Object.keys(missing).length > 0) {
       debug(
-        `Skipping ${designation} app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
+        `Skipping ${designation2} app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
       );
       return false;
     }
@@ -73786,20 +73786,195 @@ function requestErrorHasError(error2, match) {
   return false;
 }
 
+// src/data/generated.work-permissions.v1.json
+var generated_work_permissions_v1_default = {
+  $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
+  apiVersion: "2026-03-10",
+  unit: {
+    dashboard: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/issues",
+        "POST /repos/{owner}/{repo}/issues",
+        "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
+        "GET /repos/{owner}/{repo}/issues/{issue_number}/comments",
+        "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
+        "POST /repos/{owner}/{repo}/labels"
+      ],
+      permissions: {
+        issues: "write"
+      },
+      scope: "repository"
+    },
+    environmentList: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/environments"
+      ],
+      permissions: {
+        actions: "read"
+      },
+      scope: "repository"
+    },
+    requesterConfig: {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/commits",
+        "GET /repos/{owner}/{repo}/contents/{path}"
+      ],
+      permissions: {
+        contents: "read"
+      },
+      scope: "repository"
+    },
+    "secretWrite.actions.account": {
+      endpoints: [
+        "GET /orgs/{org}/actions/secrets/public-key",
+        "PUT /orgs/{org}/actions/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_secrets: "write"
+      },
+      scope: "organization"
+    },
+    "secretWrite.actions.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/actions/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/actions/secrets/{secret_name}"
+      ],
+      permissions: {
+        secrets: "write"
+      },
+      scope: "repository"
+    },
+    "secretWrite.agents.account": {
+      endpoints: [
+        "GET /orgs/{org}/agents/secrets/public-key",
+        "PUT /orgs/{org}/agents/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_agent_secrets: "write"
+      },
+      scope: "organization"
+    },
+    "secretWrite.agents.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/agents/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/agents/secrets/{secret_name}"
+      ],
+      permissions: {
+        agent_secrets: "write"
+      },
+      scope: "repository"
+    },
+    "secretWrite.codespaces.account": {
+      endpoints: [
+        "GET /orgs/{org}/codespaces/secrets/public-key",
+        "PUT /orgs/{org}/codespaces/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_codespaces_secrets: "write"
+      },
+      scope: "organization"
+    },
+    "secretWrite.codespaces.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/codespaces/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/codespaces/secrets/{secret_name}"
+      ],
+      permissions: {
+        codespaces_secrets: "write"
+      },
+      scope: "repository"
+    },
+    "secretWrite.dependabot.account": {
+      endpoints: [
+        "GET /orgs/{org}/dependabot/secrets/public-key",
+        "PUT /orgs/{org}/dependabot/secrets/{secret_name}"
+      ],
+      permissions: {
+        organization_dependabot_secrets: "write"
+      },
+      scope: "organization"
+    },
+    "secretWrite.dependabot.repo": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/dependabot/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/dependabot/secrets/{secret_name}"
+      ],
+      permissions: {
+        dependabot_secrets: "write"
+      },
+      scope: "repository"
+    },
+    "secretWrite.environment": {
+      endpoints: [
+        "GET /repos/{owner}/{repo}/environments/{environment_name}/secrets/public-key",
+        "PUT /repos/{owner}/{repo}/environments/{environment_name}/secrets/{secret_name}"
+      ],
+      permissions: {
+        environments: "write"
+      },
+      scope: "repository"
+    }
+  }
+};
+
+// src/work-permissions.ts
+function expectedProvisionerPermissions(targetType) {
+  const expected = {};
+  for (const unit of Object.values(generated_work_permissions_v1_default.unit)) {
+    if (targetType !== "Organization" && unit.scope === "organization") {
+      continue;
+    }
+    mergePermissions(expected, unit.permissions);
+  }
+  return expected;
+}
+function mergePermissions(into, from) {
+  for (const permission of Object.keys(from)) {
+    const access2 = from[permission] ?? "none";
+    const current = into[permission];
+    if (current === void 0 || !isSufficientAccess(current, access2)) {
+      into[permission] = access2;
+    }
+  }
+}
+function workPermissionsFor(workUnit) {
+  return generated_work_permissions_v1_default.unit[workUnit].permissions;
+}
+function secretWriteUnit(target) {
+  if (target.type === "environment") return "secretWrite.environment";
+  return isRepoProvisionRequestTarget(target) ? REPO_SECRET_WRITE_UNITS[target.type] : ACCOUNT_SECRET_WRITE_UNITS[target.type];
+}
+var REPO_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.repo",
+  agents: "secretWrite.agents.repo",
+  codespaces: "secretWrite.codespaces.repo",
+  dependabot: "secretWrite.dependabot.repo"
+};
+var ACCOUNT_SECRET_WRITE_UNITS = {
+  actions: "secretWrite.actions.account",
+  agents: "secretWrite.agents.account",
+  codespaces: "secretWrite.codespaces.account",
+  dependabot: "secretWrite.dependabot.account"
+};
+
 // src/discover-apps.ts
+var INSTALLATION_ISSUES_SENTENCE = "One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.";
 async function discoverApps(octokitFactory, appRegistry, appsInput) {
   let appIndex = 0;
   let appCount = 0;
   let instCount = 0;
+  let installationIssueCount = 0;
   for (const appInput of appsInput) {
     try {
-      instCount += await discoverApp(
+      const discovery = await discoverApp(
         octokitFactory,
         appRegistry,
         appsInput,
         appInput,
         appIndex++
       );
+      instCount += discovery.successCount;
+      installationIssueCount += discovery.issueCount;
       ++appCount;
     } catch (cause) {
       debug(`Failed to discover app ${appInput.appId}: ${errorMessage(cause)}`);
@@ -73809,11 +73984,15 @@ async function discoverApps(octokitFactory, appRegistry, appsInput) {
   info(
     `Discovered ${pluralize(instCount, "installation", "installations")} of ${pluralize(appCount, "app", "apps")}`
   );
+  if (installationIssueCount > 0) {
+    warning(`\u26A0\uFE0F ${INSTALLATION_ISSUES_SENTENCE}`);
+  }
+  return { installationIssueCount };
 }
 async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, appIndex) {
   if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
     debug(`Skipping discovery of disabled app ${appInput.appId}`);
-    return 0;
+    return { successCount: 0, issueCount: 0 };
   }
   const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
   let app;
@@ -73832,7 +74011,7 @@ async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, app
         warning(`App at index ${appIndex} not found - skipping`);
       }
     });
-    return 0;
+    return { successCount: 0, issueCount: 0 };
   }
   if (!app) {
     debug(`App ${appInput.appId} can't access itself`);
@@ -73853,7 +74032,7 @@ async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, app
     issuer: appInput.issuer,
     provisioner: appInput.provisioner
   });
-  const [instSuccessCount, instFailureCount] = await discoverInstallations(
+  const discovery = await discoverInstallations(
     octokitFactory,
     appRegistry,
     appsInput,
@@ -73863,14 +74042,17 @@ async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, app
     appIndex
   );
   debug(
-    `Discovered ${pluralize(instSuccessCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
+    `Discovered ${pluralize(discovery.successCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
   );
-  if (instFailureCount > 0) {
+  if (discovery.failureCount > 0) {
     debug(
-      `Failed to discover ${pluralize(instFailureCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
+      `Failed to discover ${pluralize(discovery.failureCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
     );
   }
-  return instSuccessCount;
+  return {
+    successCount: discovery.successCount,
+    issueCount: discovery.issueCount
+  };
 }
 async function discoverInstallations(octokitFactory, appRegistry, appsInput, appInput, appOctokit, app, appIndex) {
   const installationPages = appOctokit.paginate.iterator(
@@ -73878,17 +74060,20 @@ async function discoverInstallations(octokitFactory, appRegistry, appsInput, app
   );
   let successCount = 0;
   let failureCount = 0;
+  let issueCount = 0;
   for await (const { data: installations } of installationPages) {
     for (const installation of installations) {
       try {
-        await discoverInstallation(
+        const outcome = await discoverInstallation(
           octokitFactory,
           appRegistry,
           appsInput,
           appInput,
+          app,
           installation
         );
-        ++successCount;
+        if (outcome.registered) ++successCount;
+        if (outcome.hasIssues) ++issueCount;
       } catch (cause) {
         ++failureCount;
         debug(
@@ -73900,9 +74085,29 @@ async function discoverInstallations(octokitFactory, appRegistry, appsInput, app
       }
     }
   }
-  return [successCount, failureCount];
+  return { successCount, failureCount, issueCount };
 }
-async function discoverInstallation(octokitFactory, appRegistry, appsInput, appInput, installation) {
+async function discoverInstallation(octokitFactory, appRegistry, appsInput, appInput, app, installation) {
+  const account = installation.account && "login" in installation.account ? installation.account.login : void 0;
+  if (account == null) {
+    debug(
+      `Skipping discovery of app ${appInput.appId} installation ${installation.id} because it isn't associated with a named account`
+    );
+    return { registered: false, hasIssues: false };
+  }
+  debug(
+    `Discovered app ${appInput.appId} installation ${installation.id} for account ${account}`
+  );
+  const suspended = installation.suspended_at != null;
+  const missing = appInput.provisioner.enabled ? missingPermissions(
+    installation.permissions,
+    expectedProvisionerPermissions(installation.target_type)
+  ) : {};
+  const hasMissingPermissions = Object.keys(missing).length > 0;
+  if (suspended || hasMissingPermissions) {
+    debugInstallationIssues(appInput, app, installation, account, missing);
+  }
+  if (suspended) return { registered: false, hasIssues: true };
   const installationOctokit = octokitFactory.installationOctokit(
     appsInput,
     appInput.appId,
@@ -73919,16 +74124,6 @@ async function discoverInstallation(octokitFactory, appRegistry, appsInput, appI
       repoNames.push(repo.full_name);
     }
   }
-  const account = installation.account && "login" in installation.account ? installation.account.login : void 0;
-  if (account == null) {
-    debug(
-      `Skipping discovery of app ${appInput.appId} installation ${installation.id} because it isn't associated with a named account`
-    );
-    return;
-  }
-  debug(
-    `Discovered app ${appInput.appId} installation ${installation.id} for account ${account}`
-  );
   if (isEmptyPermissions(installation.permissions)) {
     debug(`Installation ${installation.id} has no permissions`);
   } else {
@@ -73948,6 +74143,37 @@ async function discoverInstallation(octokitFactory, appRegistry, appsInput, appI
     );
   }
   appRegistry.registerInstallation({ installation, repos });
+  return { registered: true, hasIssues: hasMissingPermissions };
+}
+function debugInstallationIssues(appInput, app, installation, account, missing) {
+  const lines = [
+    `App installation ${installation.id} has issues:`,
+    `  - App: ${JSON.stringify(app.name)} / ${app.slug} / ${app.id}`,
+    `  - Installed in: ${account}`,
+    `  - Designation: ${designation(appInput)}`
+  ];
+  if (installation.suspended_at != null) {
+    const suspendedBy = installation.suspended_by;
+    const suspendedAt = installation.suspended_at;
+    lines.push(
+      suspendedBy ? `  - Was suspended at ${suspendedAt} by ${suspendedBy.login}` : `  - Was suspended at ${suspendedAt}`
+    );
+  }
+  const missingNames = Object.keys(missing);
+  if (missingNames.length > 0) {
+    missingNames.sort((a2, b2) => a2.localeCompare(b2));
+    lines.push("  - Is missing permissions:");
+    for (const permission of missingNames) {
+      lines.push(`    - ${permission}: ${missing[permission]}`);
+    }
+  }
+  debug(lines.join("\n"));
+}
+function designation(appInput) {
+  const roles = [];
+  if (appInput.issuer.enabled) roles.push("issuer");
+  if (appInput.provisioner.enabled) roles.push("provisioner");
+  return roles.join(", ");
 }
 
 // src/token-reference.ts
@@ -74036,146 +74262,6 @@ async function tryEach(fn, shouldTryNext, candidates2) {
   }
   return { type: "FAILED", failures, exhausted: true };
 }
-
-// src/data/generated.work-permissions.v1.json
-var generated_work_permissions_v1_default = {
-  $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
-  apiVersion: "2026-03-10",
-  unit: {
-    dashboard: {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/issues",
-        "POST /repos/{owner}/{repo}/issues",
-        "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
-        "GET /repos/{owner}/{repo}/issues/{issue_number}/comments",
-        "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
-        "POST /repos/{owner}/{repo}/labels"
-      ],
-      permissions: {
-        issues: "write"
-      }
-    },
-    environmentList: {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/environments"
-      ],
-      permissions: {
-        actions: "read"
-      }
-    },
-    requesterConfig: {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/commits",
-        "GET /repos/{owner}/{repo}/contents/{path}"
-      ],
-      permissions: {
-        contents: "read"
-      }
-    },
-    "secretWrite.actions.account": {
-      endpoints: [
-        "GET /orgs/{org}/actions/secrets/public-key",
-        "PUT /orgs/{org}/actions/secrets/{secret_name}"
-      ],
-      permissions: {
-        organization_secrets: "write"
-      }
-    },
-    "secretWrite.actions.repo": {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/actions/secrets/public-key",
-        "PUT /repos/{owner}/{repo}/actions/secrets/{secret_name}"
-      ],
-      permissions: {
-        secrets: "write"
-      }
-    },
-    "secretWrite.agents.account": {
-      endpoints: [
-        "GET /orgs/{org}/agents/secrets/public-key",
-        "PUT /orgs/{org}/agents/secrets/{secret_name}"
-      ],
-      permissions: {
-        organization_agent_secrets: "write"
-      }
-    },
-    "secretWrite.agents.repo": {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/agents/secrets/public-key",
-        "PUT /repos/{owner}/{repo}/agents/secrets/{secret_name}"
-      ],
-      permissions: {
-        agent_secrets: "write"
-      }
-    },
-    "secretWrite.codespaces.account": {
-      endpoints: [
-        "GET /orgs/{org}/codespaces/secrets/public-key",
-        "PUT /orgs/{org}/codespaces/secrets/{secret_name}"
-      ],
-      permissions: {
-        organization_codespaces_secrets: "write"
-      }
-    },
-    "secretWrite.codespaces.repo": {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/codespaces/secrets/public-key",
-        "PUT /repos/{owner}/{repo}/codespaces/secrets/{secret_name}"
-      ],
-      permissions: {
-        codespaces_secrets: "write"
-      }
-    },
-    "secretWrite.dependabot.account": {
-      endpoints: [
-        "GET /orgs/{org}/dependabot/secrets/public-key",
-        "PUT /orgs/{org}/dependabot/secrets/{secret_name}"
-      ],
-      permissions: {
-        organization_dependabot_secrets: "write"
-      }
-    },
-    "secretWrite.dependabot.repo": {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/dependabot/secrets/public-key",
-        "PUT /repos/{owner}/{repo}/dependabot/secrets/{secret_name}"
-      ],
-      permissions: {
-        dependabot_secrets: "write"
-      }
-    },
-    "secretWrite.environment": {
-      endpoints: [
-        "GET /repos/{owner}/{repo}/environments/{environment_name}/secrets/public-key",
-        "PUT /repos/{owner}/{repo}/environments/{environment_name}/secrets/{secret_name}"
-      ],
-      permissions: {
-        environments: "write"
-      }
-    }
-  }
-};
-
-// src/work-permissions.ts
-function workPermissionsFor(workUnit) {
-  return generated_work_permissions_v1_default.unit[workUnit].permissions;
-}
-function secretWriteUnit(target) {
-  if (target.type === "environment") return "secretWrite.environment";
-  return isRepoProvisionRequestTarget(target) ? REPO_SECRET_WRITE_UNITS[target.type] : ACCOUNT_SECRET_WRITE_UNITS[target.type];
-}
-var REPO_SECRET_WRITE_UNITS = {
-  actions: "secretWrite.actions.repo",
-  agents: "secretWrite.agents.repo",
-  codespaces: "secretWrite.codespaces.repo",
-  dependabot: "secretWrite.dependabot.repo"
-};
-var ACCOUNT_SECRET_WRITE_UNITS = {
-  actions: "secretWrite.actions.account",
-  agents: "secretWrite.agents.account",
-  codespaces: "secretWrite.codespaces.account",
-  dependabot: "secretWrite.dependabot.account"
-};
 
 // src/discover-requesters.ts
 var CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
@@ -123418,7 +123504,7 @@ var LINK_REF_PREFIX = "gh/";
 var MAX_ROWS = 1e3;
 var FALLBACK_FOOTNOTE_ID = "fallback";
 var FALLBACK_FOOTNOTE_TEXT = "One or more issuers or provisioners failed, and a fallback was used. Re-run with debug logging enabled for details.";
-function renderSummary(context, requesters, authResult, tokenCreationResults, provisionResults) {
+function renderSummary(context, requesters, authResult, tokenCreationResults, provisionResults, installationIssueCount) {
   const { provisionResults: authResults } = authResult;
   const allConfigIssues = discoveredConfigIssues();
   const configIssues = allConfigIssues.slice(0, MAX_ROWS);
@@ -123450,6 +123536,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
   }
   const definitions = {};
   return toMarkdown2([
+    ...installationIssuesSection(),
     ...configIssuesSection(),
     statsHeading(),
     ...emptySection(),
@@ -123476,6 +123563,13 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
       )
     );
     return configIssues2;
+  }
+  function installationIssuesSection() {
+    if (installationIssueCount < 1) return [];
+    return [
+      heading2(3, text2("App installation issues")),
+      gfmAlert("WARNING", paragraph2(text2(INSTALLATION_ISSUES_SENTENCE)))
+    ];
   }
   function configIssuesSection() {
     if (configIssues.length < 1) return [];
@@ -123541,7 +123635,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
     );
   }
   function emptySection() {
-    if (allConfigIssues.length > 0 || authResults.length > 0 || authResult.tokenResults.length > 0) {
+    if (installationIssueCount > 0 || allConfigIssues.length > 0 || authResults.length > 0 || authResult.tokenResults.length > 0) {
       return [];
     }
     return [
@@ -124318,8 +124412,8 @@ try {
     encryptSecret
   );
   const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
-  await group("Discovering apps", async () => {
-    await discoverApps(octokitFactory, appRegistry, appsInput);
+  const discovery = await group("Discovering apps", async () => {
+    return await discoverApps(octokitFactory, appRegistry, appsInput);
   });
   const requesters = await group("Discovering requesters", async () => {
     const requesters2 = await discoverRequesters(
@@ -124356,7 +124450,8 @@ try {
     requesters,
     authorizeResult,
     tokenCreationResults,
-    provisionResults
+    provisionResults,
+    discovery.installationIssueCount
   );
   await summary.addRaw(summaryMarkdown).write();
   setOutput("summary", summaryMarkdown);

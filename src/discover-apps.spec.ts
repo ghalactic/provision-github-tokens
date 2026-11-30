@@ -19,6 +19,7 @@ import { createAppRegistry } from "./app-registry.js";
 import { discoverApps } from "./discover-apps.js";
 import { createOctokitFactory } from "./octokit.js";
 import { createRepoRegistry } from "./repo-registry.js";
+import { expectedProvisionerPermissions } from "./work-permissions.js";
 
 vi.mock("@actions/core");
 vi.mock("@octokit/action");
@@ -324,7 +325,11 @@ it("discovers provisioner-only installations", async () => {
     "org-a",
     ["repo-a", "repo-b"],
   ]);
-  const [[appA, [appAInstallationA]]] = createTestApps(["App A", {}, [[orgA]]]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    expectedProvisionerPermissions("Organization"),
+    [[orgA]],
+  ]);
 
   __setApps([appA]);
   __setInstallations([[appAInstallationA, [repoA, repoB]]]);
@@ -349,7 +354,7 @@ it("discovers provisioner-only installations", async () => {
     "::debug::Discovered app "App A" (app-a / 947161494)
     ::debug::App 947161494 is a token provisioner
     ::debug::Discovered app 947161494 installation 4101978852 for account org-a
-    ::debug::Installation 4101978852 has no permissions
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
     ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App A"
     Discovered 1 installation of 1 app
@@ -436,8 +441,8 @@ it("discovers multiple apps", async () => {
   ]);
   const [[appA, [appAInstallationA]], [appB, [appBInstallationA]]] =
     createTestApps(
-      ["App A", { contents: "read" }, [[orgA]]],
-      ["App B", { actions: "read" }, [[orgA]]],
+      ["App A", expectedProvisionerPermissions("Organization"), [[orgA]]],
+      ["App B", expectedProvisionerPermissions("Organization"), [[orgA]]],
     );
 
   __setApps([appA, appB]);
@@ -478,14 +483,14 @@ it("discovers multiple apps", async () => {
     ::debug::App 947161494 is a token issuer with no roles
     ::debug::App 947161494 is a token provisioner
     ::debug::Discovered app 947161494 installation 4101978852 for account org-a
-    ::debug::Installation 4101978852 has permissions {"contents":"read"}
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
     ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App A"
     ::debug::Discovered app "App B" (app-b / 571481606)
     ::debug::App 571481606 is a token issuer with no roles
     ::debug::App 571481606 is a token provisioner
     ::debug::Discovered app 571481606 installation 3349170939 for account org-a
-    ::debug::Installation 3349170939 has permissions {"actions":"read"}
+    ::debug::Installation 3349170939 has permissions {"issues":"write","actions":"read","contents":"read","organization_secrets":"write","secrets":"write","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
     ::debug::Installation 3349170939 has access to all repos ["org-a/repo-a","org-a/repo-b"]
     ::debug::Discovered 1 installation of "App B"
     Discovered 2 installations of 2 apps
@@ -909,6 +914,7 @@ it("skips installations when discovery throws", async () => {
     ::debug::Discovered app 947161494 installation 4101978852 for account org-a
     ::debug::Installation 4101978852 has permissions {"contents":"read"}
     ::debug::Installation 4101978852 has access to selected repos ["org-a/repo-a"]
+    ::debug::Discovered app 947161494 installation 2178626359 for account org-b
     ::debug::Failed to discover installation 2178626359 for app 947161494: <ERROR>
     ::error::Failed to discover installation for app at index 0
     ::debug::Discovered app 947161494 installation 1647940866 for account org-c
@@ -1033,4 +1039,313 @@ it("skips apps when they're fully disabled", async () => {
     installation: appCInstallationA,
     repos: [repoA, repoB],
   });
+});
+
+it("warns when a provisioner installation is missing permissions", async () => {
+  const [[orgA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    {
+      ...expectedProvisionerPermissions("Organization"),
+      organization_secrets: undefined,
+      secrets: "read",
+    },
+    [[orgA]],
+  ]);
+
+  __setApps([appA]);
+  __setInstallations([[appAInstallationA, [repoA]]]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: false,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 1 });
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Discovered app "App A" (app-a / 947161494)
+    ::debug::App 947161494 is a token provisioner
+    ::debug::Discovered app 947161494 installation 4101978852 for account org-a
+    ::debug::App installation 4101978852 has issues:
+    ::debug::  - App: "App A" / app-a / 947161494
+    ::debug::  - Installed in: org-a
+    ::debug::  - Designation: provisioner
+    ::debug::  - Is missing permissions:
+    ::debug::    - organization_secrets: write
+    ::debug::    - secrets: write
+    ::debug::Installation 4101978852 has permissions {"issues":"write","actions":"read","contents":"read","secrets":"read","organization_agent_secrets":"write","agent_secrets":"write","organization_codespaces_secrets":"write","codespaces_secrets":"write","organization_dependabot_secrets":"write","dependabot_secrets":"write","environments":"write"}
+    ::debug::Installation 4101978852 has access to all repos ["org-a/repo-a"]
+    ::debug::Discovered 1 installation of "App A"
+    Discovered 1 installation of 1 app
+    ::warning::⚠️ One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.
+    "
+  `);
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
+    installation: appAInstallationA,
+    repos: [repoA],
+  });
+});
+
+it("warns when an issuer installation is suspended", async () => {
+  const [[orgA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { members: "read" },
+    [[orgA]],
+  ]);
+  const suspended = {
+    ...appAInstallationA,
+    suspended_at: "2001-02-03T04:05:06Z",
+    suspended_by: { ...orgA, login: "octocat" },
+  };
+
+  __setApps([appA]);
+  __setInstallations([[suspended, []]]);
+  __setErrors("apps.listReposAccessibleToInstallation", [new Error("<ERROR>")]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: true,
+        roles: [],
+      },
+      provisioner: {
+        enabled: false,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 1 });
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Discovered app "App A" (app-a / 947161494)
+    ::debug::App 947161494 is a token issuer with no roles
+    ::debug::Discovered app 947161494 installation 4101978852 for account org-a
+    ::debug::App installation 4101978852 has issues:
+    ::debug::  - App: "App A" / app-a / 947161494
+    ::debug::  - Installed in: org-a
+    ::debug::  - Designation: issuer
+    ::debug::  - Was suspended at 2001-02-03T04:05:06Z by octocat
+    ::debug::Discovered 0 installations of "App A"
+    Discovered 0 installations of 1 app
+    ::warning::⚠️ One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.
+    "
+  `);
+  expect(appRegistry.apps[appA.id]).toBeDefined();
+  expect(appRegistry.installations[appAInstallationA.id]).toBeUndefined();
+});
+
+it("reports suspension and missing permissions together", async () => {
+  const [[orgA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    expectedProvisionerPermissions("User"),
+    [[orgA]],
+  ]);
+  const suspended = {
+    ...appAInstallationA,
+    suspended_at: "2001-02-03T04:05:06Z",
+    suspended_by: null,
+  };
+
+  __setApps([appA]);
+  __setInstallations([[suspended, []]]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: true,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 1 });
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Discovered app "App A" (app-a / 947161494)
+    ::debug::App 947161494 is a token issuer with no roles
+    ::debug::App 947161494 is a token provisioner
+    ::debug::Discovered app 947161494 installation 4101978852 for account org-a
+    ::debug::App installation 4101978852 has issues:
+    ::debug::  - App: "App A" / app-a / 947161494
+    ::debug::  - Installed in: org-a
+    ::debug::  - Designation: issuer, provisioner
+    ::debug::  - Was suspended at 2001-02-03T04:05:06Z
+    ::debug::  - Is missing permissions:
+    ::debug::    - organization_agent_secrets: write
+    ::debug::    - organization_codespaces_secrets: write
+    ::debug::    - organization_dependabot_secrets: write
+    ::debug::    - organization_secrets: write
+    ::debug::Discovered 0 installations of "App A"
+    Discovered 0 installations of 1 app
+    ::warning::⚠️ One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.
+    "
+  `);
+  expect(appRegistry.installations[appAInstallationA.id]).toBeUndefined();
+});
+
+it("does not expect organization permissions for user installations", async () => {
+  const [[userA, [repoA]]] = createTestInstallationAccounts([
+    "User",
+    100,
+    "user-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    expectedProvisionerPermissions("User"),
+    [[userA]],
+  ]);
+
+  __setApps([appA]);
+  __setInstallations([[appAInstallationA, [repoA]]]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: false,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 0 });
+  expect(__getOutput()).not.toContain("::warning::");
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
+    installation: appAInstallationA,
+    repos: [repoA],
+  });
+});
+
+it("treats unknown installation target types as repository scope", async () => {
+  const [[userA]] = createTestInstallationAccounts(["User", 100, "user-a"]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    expectedProvisionerPermissions("User"),
+    [[userA]],
+  ]);
+  const installation = { ...appAInstallationA, target_type: "Enterprise" };
+
+  __setApps([appA]);
+  __setInstallations([[installation, []]]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: false,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 0 });
+  expect(__getOutput()).not.toContain("::warning::");
+  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
+    installation,
+    repos: [],
+  });
+});
+
+it("warns once for multiple installations with issues", async () => {
+  const [[orgA], [orgB]] = createTestInstallationAccounts(
+    ["Organization", 100, "org-a"],
+    ["Organization", 200, "org-b"],
+  );
+  const [[appA, [appAInstallationA, appAInstallationB]]] = createTestApps([
+    "App A",
+    {
+      ...expectedProvisionerPermissions("Organization"),
+      secrets: "read",
+    },
+    [[orgA], [orgB]],
+  ]);
+  const suspended = {
+    ...appAInstallationB,
+    suspended_at: "2001-02-03T04:05:06Z",
+    suspended_by: null,
+  };
+
+  __setApps([appA]);
+  __setInstallations([
+    [appAInstallationA, []],
+    [suspended, []],
+  ]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: false,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 2 });
+
+  const output = __getOutput();
+
+  expect(output.match(/::warning::/g)).toHaveLength(1);
+  expect(output).toContain(
+    `App installation ${appAInstallationA.id} has issues:`,
+  );
+  expect(output).toContain(
+    `App installation ${appAInstallationB.id} has issues:`,
+  );
+  expect(appRegistry.installations[appAInstallationA.id]).toBeDefined();
+  expect(appRegistry.installations[appAInstallationB.id]).toBeUndefined();
 });

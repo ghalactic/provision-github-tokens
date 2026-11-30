@@ -6,29 +6,39 @@ import {
   type Octokit,
   type OctokitFactory,
 } from "./octokit.js";
-import { isEmptyPermissions } from "./permissions.js";
+import { isEmptyPermissions, missingPermissions } from "./permissions.js";
 import { pluralize } from "./pluralize.js";
 import type { App, Installation, InstallationRepo } from "./type/github-api.js";
 import type { AppInput } from "./type/input.js";
+import type { Permissions } from "./type/permissions.js";
+import { expectedProvisionerPermissions } from "./work-permissions.js";
+
+export const INSTALLATION_ISSUES_SENTENCE =
+  "One or more app installations are suspended or missing required " +
+  "permissions. Re-run with debug logging enabled for details.";
 
 export async function discoverApps(
   octokitFactory: OctokitFactory,
   appRegistry: AppRegistry,
   appsInput: AppInput[],
-): Promise<void> {
+): Promise<DiscoverAppsResult> {
   let appIndex = 0;
   let appCount = 0;
   let instCount = 0;
+  let installationIssueCount = 0;
 
   for (const appInput of appsInput) {
     try {
-      instCount += await discoverApp(
+      const discovery = await discoverApp(
         octokitFactory,
         appRegistry,
         appsInput,
         appInput,
         appIndex++,
       );
+
+      instCount += discovery.successCount;
+      installationIssueCount += discovery.issueCount;
 
       ++appCount;
     } catch (cause) {
@@ -41,6 +51,12 @@ export async function discoverApps(
     `Discovered ${pluralize(instCount, "installation", "installations")} ` +
       `of ${pluralize(appCount, "app", "apps")}`,
   );
+
+  if (installationIssueCount > 0) {
+    warning(`⚠️ ${INSTALLATION_ISSUES_SENTENCE}`);
+  }
+
+  return { installationIssueCount };
 }
 
 async function discoverApp(
@@ -49,11 +65,11 @@ async function discoverApp(
   appsInput: AppInput[],
   appInput: AppInput,
   appIndex: number,
-): Promise<number> {
+): Promise<AppDiscovery> {
   if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
     debug(`Skipping discovery of disabled app ${appInput.appId}`);
 
-    return 0;
+    return { successCount: 0, issueCount: 0 };
   }
 
   const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
@@ -75,7 +91,7 @@ async function discoverApp(
       },
     });
 
-    return 0;
+    return { successCount: 0, issueCount: 0 };
   }
 
   /* istanbul ignore next - @preserve */
@@ -108,7 +124,7 @@ async function discoverApp(
     provisioner: appInput.provisioner,
   });
 
-  const [instSuccessCount, instFailureCount] = await discoverInstallations(
+  const discovery = await discoverInstallations(
     octokitFactory,
     appRegistry,
     appsInput,
@@ -120,19 +136,22 @@ async function discoverApp(
 
   debug(
     "Discovered " +
-      `${pluralize(instSuccessCount, "installation", "installations")} ` +
+      `${pluralize(discovery.successCount, "installation", "installations")} ` +
       `of ${JSON.stringify(app.name)}`,
   );
 
-  if (instFailureCount > 0) {
+  if (discovery.failureCount > 0) {
     debug(
       "Failed to discover " +
-        `${pluralize(instFailureCount, "installation", "installations")} ` +
+        `${pluralize(discovery.failureCount, "installation", "installations")} ` +
         `of ${JSON.stringify(app.name)}`,
     );
   }
 
-  return instSuccessCount;
+  return {
+    successCount: discovery.successCount,
+    issueCount: discovery.issueCount,
+  };
 }
 
 async function discoverInstallations(
@@ -143,24 +162,28 @@ async function discoverInstallations(
   appOctokit: Octokit,
   app: App,
   appIndex: number,
-): Promise<[successCount: number, failureCount: number]> {
+): Promise<InstallationsDiscovery> {
   const installationPages = appOctokit.paginate.iterator(
     appOctokit.rest.apps.listInstallations,
   );
   let successCount = 0;
   let failureCount = 0;
+  let issueCount = 0;
 
   for await (const { data: installations } of installationPages) {
     for (const installation of installations) {
       try {
-        await discoverInstallation(
+        const outcome = await discoverInstallation(
           octokitFactory,
           appRegistry,
           appsInput,
           appInput,
+          app,
           installation,
         );
-        ++successCount;
+
+        if (outcome.registered) ++successCount;
+        if (outcome.hasIssues) ++issueCount;
       } catch (cause) {
         ++failureCount;
         debug(
@@ -174,7 +197,7 @@ async function discoverInstallations(
     }
   }
 
-  return [successCount, failureCount];
+  return { successCount, failureCount, issueCount };
 }
 
 async function discoverInstallation(
@@ -182,8 +205,46 @@ async function discoverInstallation(
   appRegistry: AppRegistry,
   appsInput: AppInput[],
   appInput: AppInput,
+  app: App,
   installation: Installation,
-): Promise<void> {
+): Promise<InstallationOutcome> {
+  /* istanbul ignore next - never seen without an account login - @preserve */
+  const account =
+    installation.account && "login" in installation.account
+      ? installation.account.login
+      : undefined;
+
+  /* istanbul ignore next - never seen without an account login - @preserve */
+  if (account == null) {
+    debug(
+      `Skipping discovery of app ${appInput.appId} ` +
+        `installation ${installation.id} ` +
+        `because it isn't associated with a named account`,
+    );
+
+    return { registered: false, hasIssues: false };
+  }
+
+  debug(
+    `Discovered app ${appInput.appId} ` +
+      `installation ${installation.id} for account ${account}`,
+  );
+
+  const suspended = installation.suspended_at != null;
+  const missing = appInput.provisioner.enabled
+    ? missingPermissions(
+        installation.permissions,
+        expectedProvisionerPermissions(installation.target_type),
+      )
+    : {};
+  const hasMissingPermissions = Object.keys(missing).length > 0;
+
+  if (suspended || hasMissingPermissions) {
+    debugInstallationIssues(appInput, app, installation, account, missing);
+  }
+
+  if (suspended) return { registered: false, hasIssues: true };
+
   const installationOctokit = octokitFactory.installationOctokit(
     appsInput,
     appInput.appId,
@@ -202,28 +263,6 @@ async function discoverInstallation(
       repoNames.push(repo.full_name);
     }
   }
-
-  /* istanbul ignore next - never seen without an account login - @preserve */
-  const account =
-    installation.account && "login" in installation.account
-      ? installation.account.login
-      : undefined;
-
-  /* istanbul ignore next - never seen without an account login - @preserve */
-  if (account == null) {
-    debug(
-      `Skipping discovery of app ${appInput.appId} ` +
-        `installation ${installation.id} ` +
-        `because it isn't associated with a named account`,
-    );
-
-    return;
-  }
-
-  debug(
-    `Discovered app ${appInput.appId} ` +
-      `installation ${installation.id} for account ${account}`,
-  );
 
   if (isEmptyPermissions(installation.permissions)) {
     debug(`Installation ${installation.id} has no permissions`);
@@ -249,4 +288,74 @@ async function discoverInstallation(
   }
 
   appRegistry.registerInstallation({ installation, repos });
+
+  return { registered: true, hasIssues: hasMissingPermissions };
 }
+
+function debugInstallationIssues(
+  appInput: AppInput,
+  app: App,
+  installation: Installation,
+  account: string,
+  missing: Permissions,
+): void {
+  const lines: string[] = [
+    `App installation ${installation.id} has issues:`,
+    `  - App: ${JSON.stringify(app.name)} / ${app.slug} / ${app.id}`,
+    `  - Installed in: ${account}`,
+    `  - Designation: ${designation(appInput)}`,
+  ];
+
+  if (installation.suspended_at != null) {
+    const suspendedBy = installation.suspended_by;
+    const suspendedAt = installation.suspended_at;
+
+    lines.push(
+      suspendedBy
+        ? `  - Was suspended at ${suspendedAt} by ${suspendedBy.login}`
+        : `  - Was suspended at ${suspendedAt}`,
+    );
+  }
+
+  const missingNames = Object.keys(missing);
+
+  if (missingNames.length > 0) {
+    missingNames.sort((a, b) => a.localeCompare(b));
+    lines.push("  - Is missing permissions:");
+
+    for (const permission of missingNames) {
+      lines.push(`    - ${permission}: ${missing[permission]}`);
+    }
+  }
+
+  debug(lines.join("\n"));
+}
+
+function designation(appInput: AppInput): string {
+  const roles: string[] = [];
+
+  if (appInput.issuer.enabled) roles.push("issuer");
+  if (appInput.provisioner.enabled) roles.push("provisioner");
+
+  return roles.join(", ");
+}
+
+type DiscoverAppsResult = {
+  installationIssueCount: number;
+};
+
+type AppDiscovery = {
+  successCount: number;
+  issueCount: number;
+};
+
+type InstallationsDiscovery = {
+  successCount: number;
+  failureCount: number;
+  issueCount: number;
+};
+
+type InstallationOutcome = {
+  registered: boolean;
+  hasIssues: boolean;
+};

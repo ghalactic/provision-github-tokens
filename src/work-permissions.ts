@@ -1,3 +1,4 @@
+import { isSufficientAccess } from "./access-level.js";
 import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
 import {
   isRepoProvisionRequestTarget,
@@ -8,6 +9,34 @@ import {
 import type { Permissions } from "./type/permissions.js";
 
 export type WorkUnit = keyof typeof data.unit;
+
+export function expectedProvisionerPermissions(
+  targetType: string,
+): Permissions {
+  const expected: Permissions = {};
+
+  for (const unit of Object.values(data.unit)) {
+    if (targetType !== "Organization" && unit.scope === "organization") {
+      continue;
+    }
+
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion
+    mergePermissions(expected, unit.permissions as Permissions);
+  }
+
+  return expected;
+}
+
+export function mergePermissions(into: Permissions, from: Permissions): void {
+  for (const permission of Object.keys(from)) {
+    const access = from[permission] ?? "none";
+    const current = into[permission];
+
+    if (current === undefined || !isSufficientAccess(current, access)) {
+      into[permission] = access;
+    }
+  }
+}
 
 export function workPermissionsFor(workUnit: WorkUnit): Permissions {
   // eslint-disable-next-line typescript/no-unsafe-type-assertion

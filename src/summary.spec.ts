@@ -149,6 +149,7 @@ it("renders a summary with config issues", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "config-issues.md"));
 });
@@ -182,8 +183,64 @@ it("renders a summary with only config issues", async () => {
         ProvisionAuthResult,
         Map<ProvisionAuthTargetResult, ProvisionResult>
       >(),
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "config-issues-only.md"));
+});
+
+it("renders installation issues before config issues", async () => {
+  const authResult: AuthorizeResult = {
+    provisionResults: [],
+    tokenResults: [],
+  };
+
+  const requesters: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("account-x", "repo-x"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "1111111111111111111111111111111111111111",
+      configError: new ParseYamlError(
+        new Error("Bad indentation"),
+        [],
+        "account-x/repo-x/.github/ghalactic/provision-github-tokens.yml",
+      ),
+    },
+  ];
+
+  await expect(
+    renderSummary(
+      testContext,
+      requesters,
+      authResult,
+      new Map<TokenAuthResult, TokenCreationResult>(),
+      new Map<
+        ProvisionAuthResult,
+        Map<ProvisionAuthTargetResult, ProvisionResult>
+      >(),
+      1,
+    ),
+  ).toMatchFileSnapshot(join(fixturesPath, "installation-issues.md"));
+});
+
+it("renders installation issues in an otherwise empty summary", async () => {
+  const authResult: AuthorizeResult = {
+    provisionResults: [],
+    tokenResults: [],
+  };
+
+  await expect(
+    renderSummary(
+      testContext,
+      [],
+      authResult,
+      new Map<TokenAuthResult, TokenCreationResult>(),
+      new Map<
+        ProvisionAuthResult,
+        Map<ProvisionAuthTargetResult, ProvisionResult>
+      >(),
+      1,
+    ),
+  ).toMatchFileSnapshot(join(fixturesPath, "installation-issues-only.md"));
 });
 
 it("truncates config issues beyond the limit and shows notices", async () => {
@@ -243,6 +300,7 @@ it("truncates config issues beyond the limit and shows notices", async () => {
       authResult,
       new Map<TokenAuthResult, TokenCreationResult>(),
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "config-issues-row-limit.md"));
 });
@@ -358,6 +416,7 @@ it("renders a summary with all secrets provisioned", async () => {
     authResult,
     tokenCreationResults,
     provisionResults,
+    0,
   );
 
   expect(summary).not.toContain("[^fallback]");
@@ -480,6 +539,7 @@ it("renders a summary with some secrets denied", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "some-denied.md"));
 });
@@ -556,6 +616,7 @@ it("renders a summary with all secrets denied", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "all-denied.md"));
 });
@@ -580,6 +641,7 @@ it("renders a summary with no secrets requested", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "empty.md"));
 });
@@ -654,6 +716,7 @@ it("renders a summary with environment targets", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "environment-targets.md"));
 });
@@ -770,6 +833,7 @@ it("renders a summary with multiple requesters", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "multiple-requesters.md"));
 });
@@ -871,6 +935,7 @@ it("renders a summary with a missing token declaration", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "missing-token-dec.md"));
 });
@@ -971,6 +1036,7 @@ it("renders a summary with an unshared token declaration", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "unshared-token-dec.md"));
 });
@@ -1063,6 +1129,7 @@ it("renders a summary with missing targets", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "missing-targets.md"));
 });
@@ -1185,6 +1252,7 @@ it("renders a summary with multiple distinct targets", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "multiple-targets.md"));
 });
@@ -1240,6 +1308,7 @@ it("truncates rows beyond the limit and shows a notice", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "row-limit.md"));
 });
@@ -1308,6 +1377,7 @@ it("renders a failure reason when tokens aren't allowed", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "token-not-allowed.md"));
 });
@@ -1375,6 +1445,7 @@ it("renders a failure reason when no eligible issuer is found", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "no-eligible-issuer.md"));
 });
@@ -1451,6 +1522,7 @@ it("renders a failure reason when token issuance fails", async () => {
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "token-issuance-failed.md"));
 });
@@ -1526,6 +1598,7 @@ it("renders a failure reason when no eligible provisioner is found", async () =>
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "no-eligible-provisioner.md"));
 });
@@ -1599,6 +1672,7 @@ it("renders a failure reason when provisioning has no target results", async () 
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(
     join(fixturesPath, "provisioning-no-target-results.md"),
@@ -1702,6 +1776,7 @@ it("renders a failure reason when provisioning partially fails across targets", 
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "provisioning-partial-failure.md"));
 });
@@ -1786,6 +1861,7 @@ it("renders a failure reason when provisioning fails for all targets", async () 
       authResult,
       tokenCreationResults,
       provisionResults,
+      0,
     ),
   ).toMatchFileSnapshot(
     join(fixturesPath, "provisioning-all-targets-failed.md"),
@@ -2032,6 +2108,7 @@ it("warns and adds a footnote when a fallback was used", async () => {
     authResult,
     tokenCreationResults,
     provisionResults,
+    0,
   );
 
   expect(summary.match(/⚠️\[\^fallback\]/g)).toHaveLength(3);

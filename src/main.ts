@@ -119,8 +119,8 @@ try {
   );
   const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
 
-  await group("Discovering apps", async () => {
-    await discoverApps(octokitFactory, appRegistry, appsInput);
+  const discovery = await group("Discovering apps", async () => {
+    return await discoverApps(octokitFactory, appRegistry, appsInput);
   });
 
   const requesters = await group("Discovering requesters", async () => {
@@ -165,6 +165,7 @@ try {
     authorizeResult,
     tokenCreationResults,
     provisionResults,
+    discovery.installationIssueCount,
   );
 
   await summary.addRaw(summaryMarkdown).write();

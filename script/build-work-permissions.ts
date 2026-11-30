@@ -11,9 +11,12 @@ type PermissionEntry = {
 
 type PermissionData = Record<string, { permissions: PermissionEntry[] }>;
 
+type WorkUnitScope = "organization" | "repository";
+
 type UnitPermissions = {
   endpoints: string[];
   permissions: Record<string, string>;
+  scope: WorkUnitScope;
 };
 
 type WorkPermissionsData = {
@@ -214,5 +217,41 @@ function deriveUnit(workUnit: string, endpoints: string[]): UnitPermissions {
     permissions[family] = grant.access;
   }
 
-  return { endpoints, permissions };
+  return { endpoints, permissions, scope: deriveScope(workUnit, endpoints) };
+}
+
+function deriveScope(workUnit: string, endpoints: string[]): WorkUnitScope {
+  let scope: WorkUnitScope | undefined;
+
+  for (const endpoint of endpoints) {
+    const path = endpoint.slice(endpoint.indexOf(" ") + 1);
+    const endpointScope = scopeForPath(workUnit, endpoint, path);
+
+    if (scope === undefined) {
+      scope = endpointScope;
+    } else if (scope !== endpointScope) {
+      throw new Error(
+        `Work unit "${workUnit}" mixes ${scope} and ${endpointScope} scopes`,
+      );
+    }
+  }
+
+  if (scope === undefined) {
+    throw new Error(`Work unit "${workUnit}" has no endpoints`);
+  }
+
+  return scope;
+}
+
+function scopeForPath(
+  workUnit: string,
+  endpoint: string,
+  path: string,
+): WorkUnitScope {
+  if (path.startsWith("/orgs/")) return "organization";
+  if (path.startsWith("/repos/")) return "repository";
+
+  throw new Error(
+    `Unknown scope for endpoint "${endpoint}" in work unit "${workUnit}"`,
+  );
 }

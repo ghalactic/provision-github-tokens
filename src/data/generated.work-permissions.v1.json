@@ -13,7 +13,8 @@
       ],
       "permissions": {
         "issues": "write"
-      }
+      },
+      "scope": "repository"
     },
     "environmentList": {
       "endpoints": [
@@ -21,7 +22,8 @@
       ],
       "permissions": {
         "actions": "read"
-      }
+      },
+      "scope": "repository"
     },
     "requesterConfig": {
       "endpoints": [
@@ -30,7 +32,8 @@
       ],
       "permissions": {
         "contents": "read"
-      }
+      },
+      "scope": "repository"
     },
     "secretWrite.actions.account": {
       "endpoints": [
@@ -39,7 +42,8 @@
       ],
       "permissions": {
         "organization_secrets": "write"
-      }
+      },
+      "scope": "organization"
     },
     "secretWrite.actions.repo": {
       "endpoints": [
@@ -48,7 +52,8 @@
       ],
       "permissions": {
         "secrets": "write"
-      }
+      },
+      "scope": "repository"
     },
     "secretWrite.agents.account": {
       "endpoints": [
@@ -57,7 +62,8 @@
       ],
       "permissions": {
         "organization_agent_secrets": "write"
-      }
+      },
+      "scope": "organization"
     },
     "secretWrite.agents.repo": {
       "endpoints": [
@@ -66,7 +72,8 @@
       ],
       "permissions": {
         "agent_secrets": "write"
-      }
+      },
+      "scope": "repository"
     },
     "secretWrite.codespaces.account": {
       "endpoints": [
@@ -75,7 +82,8 @@
       ],
       "permissions": {
         "organization_codespaces_secrets": "write"
-      }
+      },
+      "scope": "organization"
     },
     "secretWrite.codespaces.repo": {
       "endpoints": [
@@ -84,7 +92,8 @@
       ],
       "permissions": {
         "codespaces_secrets": "write"
-      }
+      },
+      "scope": "repository"
     },
     "secretWrite.dependabot.account": {
       "endpoints": [
@@ -93,7 +102,8 @@
       ],
       "permissions": {
         "organization_dependabot_secrets": "write"
-      }
+      },
+      "scope": "organization"
     },
     "secretWrite.dependabot.repo": {
       "endpoints": [
@@ -102,7 +112,8 @@
       ],
       "permissions": {
         "dependabot_secrets": "write"
-      }
+      },
+      "scope": "repository"
     },
     "secretWrite.environment": {
       "endpoints": [
@@ -111,7 +122,8 @@
       ],
       "permissions": {
         "environments": "write"
-      }
+      },
+      "scope": "repository"
     }
   }
 }
