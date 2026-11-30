@@ -169,26 +169,25 @@ async function discoverInstallations(
 
   for await (const { data: installations } of installationPages) {
     for (const installation of installations) {
-      try {
-        const outcome = await discoverInstallation(
-          octokitFactory,
-          appRegistry,
-          appsInput,
-          appInput,
-          app,
-          installation,
-        );
+      const outcome = await discoverInstallation(
+        octokitFactory,
+        appRegistry,
+        appsInput,
+        appInput,
+        app,
+        installation,
+      );
 
-        if (outcome.registered) ++successCount;
-        if (outcome.hasIssues) ++issueCount;
-      } catch (cause) {
+      if (outcome.registered) ++successCount;
+      if (outcome.hasIssues) ++issueCount;
+
+      if (outcome.failure) {
         ++failureCount;
-        debug(
-          `Failed to discover installation ${installation.id} ` +
-            `for app ${appInput.appId}: ${errorMessage(cause)}`,
-        );
-        logError(
-          `Failed to discover installation for app at index ${appIndex}`,
+        logInstallationFailure(
+          installation,
+          appInput,
+          appIndex,
+          outcome.failure.error,
         );
       }
     }
@@ -242,51 +241,72 @@ async function discoverInstallation(
 
   if (suspended) return { registered: false, hasIssues: true };
 
-  const installationOctokit = octokitFactory.installationOctokit(
-    appsInput,
-    appInput.appId,
-    installation.id,
-  );
+  try {
+    const installationOctokit = octokitFactory.installationOctokit(
+      appsInput,
+      appInput.appId,
+      installation.id,
+    );
 
-  const repoPages = installationOctokit.paginate.iterator(
-    installationOctokit.rest.apps.listReposAccessibleToInstallation,
-  );
-  const repos: InstallationRepo[] = [];
-  const repoNames: string[] = [];
+    const repoPages = installationOctokit.paginate.iterator(
+      installationOctokit.rest.apps.listReposAccessibleToInstallation,
+    );
+    const repos: InstallationRepo[] = [];
+    const repoNames: string[] = [];
 
-  for await (const { data } of repoPages) {
-    for (const repo of data) {
-      repos.push(repo);
-      repoNames.push(repo.full_name);
+    for await (const { data } of repoPages) {
+      for (const repo of data) {
+        repos.push(repo);
+        repoNames.push(repo.full_name);
+      }
     }
-  }
 
-  if (isEmptyPermissions(installation.permissions)) {
-    debug(`Installation ${installation.id} has no permissions`);
-  } else {
-    debug(
-      `Installation ${installation.id} has permissions ` +
-        JSON.stringify(installation.permissions),
-    );
-  }
+    if (isEmptyPermissions(installation.permissions)) {
+      debug(`Installation ${installation.id} has no permissions`);
+    } else {
+      debug(
+        `Installation ${installation.id} has permissions ` +
+          JSON.stringify(installation.permissions),
+      );
+    }
 
-  if (installation.repository_selection === "all") {
-    debug(
-      `Installation ${installation.id} has access to all repos ` +
-        JSON.stringify(repoNames),
-    );
-  } else if (repos.length < 1) {
-    debug(`Installation ${installation.id} has access to no repos`);
-  } else {
-    debug(
-      `Installation ${installation.id} has access to selected repos ` +
-        JSON.stringify(repoNames),
-    );
-  }
+    if (installation.repository_selection === "all") {
+      debug(
+        `Installation ${installation.id} has access to all repos ` +
+          JSON.stringify(repoNames),
+      );
+    } else if (repos.length < 1) {
+      debug(`Installation ${installation.id} has access to no repos`);
+    } else {
+      debug(
+        `Installation ${installation.id} has access to selected repos ` +
+          JSON.stringify(repoNames),
+      );
+    }
 
-  appRegistry.registerInstallation({ installation, repos });
+    appRegistry.registerInstallation({ installation, repos });
+  } catch (error) {
+    return {
+      registered: false,
+      hasIssues: hasMissingPermissions,
+      failure: { error },
+    };
+  }
 
   return { registered: true, hasIssues: hasMissingPermissions };
+}
+
+function logInstallationFailure(
+  installation: Installation,
+  appInput: AppInput,
+  appIndex: number,
+  cause: unknown,
+): void {
+  debug(
+    `Failed to discover installation ${installation.id} ` +
+      `for app ${appInput.appId}: ${errorMessage(cause)}`,
+  );
+  logError(`Failed to discover installation for app at index ${appIndex}`);
 }
 
 function debugInstallationIssues(
@@ -350,4 +370,5 @@ type InstallationsDiscovery = {
 type InstallationOutcome = {
   registered: boolean;
   hasIssues: boolean;
+  failure?: { error: unknown };
 };

@@ -155,7 +155,7 @@ it("keeps the highest access when merging permissions", () => {
 
   mergePermissions(into, { metadata: undefined });
 
-  expect(into.metadata).toBe("none");
+  expect(into).not.toHaveProperty("metadata");
 });
 
 it("has a case for every generated work unit", () => {

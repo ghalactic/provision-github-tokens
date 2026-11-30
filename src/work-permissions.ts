@@ -29,7 +29,10 @@ export function expectedProvisionerPermissions(
 
 export function mergePermissions(into: Permissions, from: Permissions): void {
   for (const permission of Object.keys(from)) {
-    const access = from[permission] ?? "none";
+    const access = from[permission];
+
+    if (access === undefined) continue;
+
     const current = into[permission];
 
     if (current === undefined || !isSufficientAccess(current, access)) {

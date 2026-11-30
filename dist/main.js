@@ -73930,7 +73930,8 @@ function expectedProvisionerPermissions(targetType) {
 }
 function mergePermissions(into, from) {
   for (const permission of Object.keys(from)) {
-    const access2 = from[permission] ?? "none";
+    const access2 = from[permission];
+    if (access2 === void 0) continue;
     const current = into[permission];
     if (current === void 0 || !isSufficientAccess(current, access2)) {
       into[permission] = access2;
@@ -74060,24 +74061,23 @@ async function discoverInstallations(octokitFactory, appRegistry, appsInput, app
   let issueCount = 0;
   for await (const { data: installations } of installationPages) {
     for (const installation of installations) {
-      try {
-        const outcome = await discoverInstallation(
-          octokitFactory,
-          appRegistry,
-          appsInput,
-          appInput,
-          app,
-          installation
-        );
-        if (outcome.registered) ++successCount;
-        if (outcome.hasIssues) ++issueCount;
-      } catch (cause) {
+      const outcome = await discoverInstallation(
+        octokitFactory,
+        appRegistry,
+        appsInput,
+        appInput,
+        app,
+        installation
+      );
+      if (outcome.registered) ++successCount;
+      if (outcome.hasIssues) ++issueCount;
+      if (outcome.failure) {
         ++failureCount;
-        debug(
-          `Failed to discover installation ${installation.id} for app ${appInput.appId}: ${errorMessage(cause)}`
-        );
-        error(
-          `Failed to discover installation for app at index ${appIndex}`
+        logInstallationFailure(
+          installation,
+          appInput,
+          appIndex,
+          outcome.failure.error
         );
       }
     }
@@ -74105,42 +74105,56 @@ async function discoverInstallation(octokitFactory, appRegistry, appsInput, appI
     debugInstallationIssues(appInput, app, installation, account, missing);
   }
   if (suspended) return { registered: false, hasIssues: true };
-  const installationOctokit = octokitFactory.installationOctokit(
-    appsInput,
-    appInput.appId,
-    installation.id
-  );
-  const repoPages = installationOctokit.paginate.iterator(
-    installationOctokit.rest.apps.listReposAccessibleToInstallation
-  );
-  const repos = [];
-  const repoNames = [];
-  for await (const { data } of repoPages) {
-    for (const repo of data) {
-      repos.push(repo);
-      repoNames.push(repo.full_name);
+  try {
+    const installationOctokit = octokitFactory.installationOctokit(
+      appsInput,
+      appInput.appId,
+      installation.id
+    );
+    const repoPages = installationOctokit.paginate.iterator(
+      installationOctokit.rest.apps.listReposAccessibleToInstallation
+    );
+    const repos = [];
+    const repoNames = [];
+    for await (const { data } of repoPages) {
+      for (const repo of data) {
+        repos.push(repo);
+        repoNames.push(repo.full_name);
+      }
     }
+    if (isEmptyPermissions(installation.permissions)) {
+      debug(`Installation ${installation.id} has no permissions`);
+    } else {
+      debug(
+        `Installation ${installation.id} has permissions ` + JSON.stringify(installation.permissions)
+      );
+    }
+    if (installation.repository_selection === "all") {
+      debug(
+        `Installation ${installation.id} has access to all repos ` + JSON.stringify(repoNames)
+      );
+    } else if (repos.length < 1) {
+      debug(`Installation ${installation.id} has access to no repos`);
+    } else {
+      debug(
+        `Installation ${installation.id} has access to selected repos ` + JSON.stringify(repoNames)
+      );
+    }
+    appRegistry.registerInstallation({ installation, repos });
+  } catch (error2) {
+    return {
+      registered: false,
+      hasIssues: hasMissingPermissions,
+      failure: { error: error2 }
+    };
   }
-  if (isEmptyPermissions(installation.permissions)) {
-    debug(`Installation ${installation.id} has no permissions`);
-  } else {
-    debug(
-      `Installation ${installation.id} has permissions ` + JSON.stringify(installation.permissions)
-    );
-  }
-  if (installation.repository_selection === "all") {
-    debug(
-      `Installation ${installation.id} has access to all repos ` + JSON.stringify(repoNames)
-    );
-  } else if (repos.length < 1) {
-    debug(`Installation ${installation.id} has access to no repos`);
-  } else {
-    debug(
-      `Installation ${installation.id} has access to selected repos ` + JSON.stringify(repoNames)
-    );
-  }
-  appRegistry.registerInstallation({ installation, repos });
   return { registered: true, hasIssues: hasMissingPermissions };
+}
+function logInstallationFailure(installation, appInput, appIndex, cause) {
+  debug(
+    `Failed to discover installation ${installation.id} for app ${appInput.appId}: ${errorMessage(cause)}`
+  );
+  error(`Failed to discover installation for app at index ${appIndex}`);
 }
 function debugInstallationIssues(appInput, app, installation, account, missing) {
   const lines = [

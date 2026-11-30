@@ -1102,6 +1102,60 @@ it("warns when a provisioner installation is missing permissions", async () => {
   });
 });
 
+it("counts missing permissions when the installation fails to list repos", async () => {
+  const [[orgA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { ...createTestProvisionerPermissions("Organization"), secrets: "read" },
+    [[orgA]],
+  ]);
+
+  __setApps([appA]);
+  __setInstallations([[appAInstallationA, []]]);
+  __setErrors("apps.listReposAccessibleToInstallation", [new Error("<ERROR>")]);
+
+  const octokitFactory = createOctokitFactory();
+  const appRegistry = createAppRegistry(createRepoRegistry());
+  const result = await discoverApps(octokitFactory, appRegistry, [
+    {
+      appId: appA.id,
+      privateKey: appA.privateKey,
+      issuer: {
+        enabled: false,
+        roles: [],
+      },
+      provisioner: {
+        enabled: true,
+      },
+    },
+  ]);
+
+  expect(result).toEqual({ installationIssueCount: 1 });
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Discovered app "App A" (app-a / 947161494)
+    ::debug::App 947161494 is a token provisioner
+    ::debug::Discovered app 947161494 installation 4101978852 for account org-a
+    ::debug::App installation 4101978852 has issues:
+    ::debug::  - App: "App A" / app-a / 947161494
+    ::debug::  - Installed in: org-a
+    ::debug::  - Designation: provisioner
+    ::debug::  - Is missing permissions:
+    ::debug::    - secrets: write
+    ::debug::Failed to discover installation 4101978852 for app 947161494: <ERROR>
+    ::error::Failed to discover installation for app at index 0
+    ::debug::Discovered 0 installations of "App A"
+    ::debug::Failed to discover 1 installation of "App A"
+    Discovered 0 installations of 1 app
+    ::warning::⚠️ One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.
+    "
+  `);
+  expect(appRegistry.installations[appAInstallationA.id]).toBeUndefined();
+});
+
 it("warns when an issuer installation is suspended", async () => {
   const [[orgA]] = createTestInstallationAccounts([
     "Organization",
