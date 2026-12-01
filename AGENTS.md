@@ -77,6 +77,8 @@ All Markdown should read well in both raw text and rendered HTML.
 - `__mocks__/@actions/core.ts` — Manual mock of `@actions/core` with
   `__setInputs()`, `__getOutput()`, and `__reset()` helpers for
   controlling/inspecting action I/O in tests
+- Log output when running tests is not allowed - usually this means there's a
+  missing `vi.mock("@actions/core")` call in the test file
 - The `vitest/no-mocks-import` Oxlint rule is disabled because tests import
   helpers from `__mocks__/`
 
