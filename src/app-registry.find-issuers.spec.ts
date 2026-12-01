@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   createTestApp,
   createTestInstallation,
@@ -11,6 +11,8 @@ import {
 } from "./app-registry.js";
 import { createRepoRef } from "./github-reference.js";
 import { createRepoRegistry } from "./repo-registry.js";
+
+vi.mock("@actions/core");
 
 it("finds issuers for all repos in an account with one permission", () => {
   const [[orgA]] = createTestInstallationAccounts([
