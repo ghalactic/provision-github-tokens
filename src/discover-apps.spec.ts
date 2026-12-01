@@ -1312,42 +1312,6 @@ it("does not expect organization permissions for user installations", async () =
   });
 });
 
-it("treats unknown installation target types as repository scope", async () => {
-  const [[userA]] = createTestInstallationAccounts(["User", 100, "user-a"]);
-  const [[appA, [appAInstallationA]]] = createTestApps([
-    "App A",
-    createTestProvisionerPermissions("User"),
-    [[userA]],
-  ]);
-  const installation = { ...appAInstallationA, target_type: "Enterprise" };
-
-  __setApps([appA]);
-  __setInstallations([[installation, []]]);
-
-  const octokitFactory = createOctokitFactory();
-  const appRegistry = createAppRegistry(createRepoRegistry());
-  const result = await discoverApps(octokitFactory, appRegistry, [
-    {
-      appId: appA.id,
-      privateKey: appA.privateKey,
-      issuer: {
-        enabled: false,
-        roles: [],
-      },
-      provisioner: {
-        enabled: true,
-      },
-    },
-  ]);
-
-  expect(result).toEqual({ installationIssueCount: 0 });
-  expect(__getOutput()).not.toContain("::warning::");
-  expect(appRegistry.installations[appAInstallationA.id]).toEqual({
-    installation,
-    repos: [],
-  });
-});
-
 it("warns once for multiple installations with issues", async () => {
   const [[orgA], [orgB]] = createTestInstallationAccounts(
     ["Organization", 100, "org-a"],

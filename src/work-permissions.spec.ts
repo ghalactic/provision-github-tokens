@@ -110,9 +110,9 @@ it("expects only repository work units for user installations", () => {
   });
 });
 
-it("treats an unknown target type as repository scope", () => {
-  expect(expectedProvisionerPermissions("Enterprise")).toEqual(
-    expectedProvisionerPermissions("User"),
+it("rejects an unknown target type", () => {
+  expect(() => expectedProvisionerPermissions("Enterprise")).toThrow(
+    'Invariant violation: unknown installation target type "Enterprise"',
   );
 });
 

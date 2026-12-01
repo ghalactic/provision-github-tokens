@@ -73935,7 +73935,16 @@ var generated_work_permissions_default = {
 
 // src/work-permissions.ts
 function expectedProvisionerPermissions(targetType) {
-  return generated_work_permissions_default.permissions.provisioner[targetType === "Organization" ? "organization" : "user"];
+  switch (targetType) {
+    case "Organization":
+      return generated_work_permissions_default.permissions.provisioner.organization;
+    case "User":
+      return generated_work_permissions_default.permissions.provisioner.user;
+    default:
+      throw new Error(
+        `Invariant violation: unknown installation target type "${targetType}"`
+      );
+  }
 }
 function workPermissionsFor(workUnit) {
   return generated_work_permissions_default.unit[workUnit].permissions;

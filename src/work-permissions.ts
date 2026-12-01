@@ -12,10 +12,18 @@ export type WorkUnit = keyof typeof data.unit;
 export function expectedProvisionerPermissions(
   targetType: string,
 ): Permissions {
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion
-  return data.permissions.provisioner[
-    targetType === "Organization" ? "organization" : "user"
-  ] as Permissions;
+  switch (targetType) {
+    case "Organization":
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion
+      return data.permissions.provisioner.organization as Permissions;
+    case "User":
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion
+      return data.permissions.provisioner.user as Permissions;
+    default:
+      throw new Error(
+        `Invariant violation: unknown installation target type "${targetType}"`,
+      );
+  }
 }
 
 export function workPermissionsFor(workUnit: WorkUnit): Permissions {
