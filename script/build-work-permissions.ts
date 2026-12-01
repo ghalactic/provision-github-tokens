@@ -16,12 +16,23 @@ type WorkUnitScope = "organization" | "repository";
 type UnitPermissions = {
   endpoints: string[];
   permissions: Record<string, string>;
+};
+
+type PermissionSets = {
+  organization: Record<string, string>;
+  user: Record<string, string>;
+};
+
+type DerivedUnit = UnitPermissions & {
   scope: WorkUnitScope;
 };
 
 type WorkPermissionsData = {
   $comment: string;
   apiVersion: string;
+  permissions: {
+    provisioner: PermissionSets;
+  };
   unit: Record<string, UnitPermissions>;
 };
 
@@ -97,6 +108,7 @@ const destination = resolve(
 const data = JSON.parse(await readFile(source, "utf8")) as PermissionData;
 const grants = indexGrants(data);
 const unit: Record<string, UnitPermissions> = {};
+const provisioner: PermissionSets = { organization: {}, user: {} };
 
 const workUnits: string[] = [];
 
@@ -105,7 +117,15 @@ for (const workUnit of Object.keys(UNIT_ENDPOINTS)) workUnits.push(workUnit);
 workUnits.sort();
 
 for (const workUnit of workUnits) {
-  unit[workUnit] = deriveUnit(workUnit, UNIT_ENDPOINTS[workUnit]);
+  const endpoints = UNIT_ENDPOINTS[workUnit];
+  const derived = deriveUnit(workUnit, endpoints);
+
+  unit[workUnit] = { endpoints, permissions: derived.permissions };
+  mergePermissions(provisioner.organization, derived.permissions);
+
+  if (derived.scope === "repository") {
+    mergePermissions(provisioner.user, derived.permissions);
+  }
 }
 
 const output: WorkPermissionsData = {
@@ -113,6 +133,7 @@ const output: WorkPermissionsData = {
     "Generated from GitHub App permissions for API version " +
     `${GITHUB_API_VERSION}. Do not edit.`,
   apiVersion: GITHUB_API_VERSION,
+  permissions: { provisioner },
   unit,
 };
 
@@ -143,7 +164,7 @@ function indexGrants(permissionData: PermissionData): Record<string, Grant[]> {
   return found;
 }
 
-function deriveUnit(workUnit: string, endpoints: string[]): UnitPermissions {
+function deriveUnit(workUnit: string, endpoints: string[]): DerivedUnit {
   const best: Record<string, Grant> = {};
   let common: Set<string> | undefined;
 
@@ -218,6 +239,20 @@ function deriveUnit(workUnit: string, endpoints: string[]): UnitPermissions {
   }
 
   return { endpoints, permissions, scope: deriveScope(workUnit, endpoints) };
+}
+
+function mergePermissions(
+  into: Record<string, string>,
+  from: Record<string, string>,
+): void {
+  for (const permission of Object.keys(from)) {
+    const access = from[permission];
+    const current = into[permission];
+
+    if (!current || ACCESS_RANK[access] > ACCESS_RANK[current]) {
+      into[permission] = access;
+    }
+  }
 }
 
 function deriveScope(workUnit: string, endpoints: string[]): WorkUnitScope {

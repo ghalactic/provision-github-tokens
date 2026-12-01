@@ -73790,6 +73790,34 @@ function requestErrorHasError(error2, match) {
 var generated_work_permissions_default = {
   $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
   apiVersion: "2026-03-10",
+  permissions: {
+    provisioner: {
+      organization: {
+        issues: "write",
+        actions: "read",
+        contents: "read",
+        organization_secrets: "write",
+        secrets: "write",
+        organization_agent_secrets: "write",
+        agent_secrets: "write",
+        organization_codespaces_secrets: "write",
+        codespaces_secrets: "write",
+        organization_dependabot_secrets: "write",
+        dependabot_secrets: "write",
+        environments: "write"
+      },
+      user: {
+        issues: "write",
+        actions: "read",
+        contents: "read",
+        secrets: "write",
+        agent_secrets: "write",
+        codespaces_secrets: "write",
+        dependabot_secrets: "write",
+        environments: "write"
+      }
+    }
+  },
   unit: {
     dashboard: {
       endpoints: [
@@ -73802,8 +73830,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         issues: "write"
-      },
-      scope: "repository"
+      }
     },
     environmentList: {
       endpoints: [
@@ -73811,8 +73838,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         actions: "read"
-      },
-      scope: "repository"
+      }
     },
     requesterConfig: {
       endpoints: [
@@ -73821,8 +73847,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         contents: "read"
-      },
-      scope: "repository"
+      }
     },
     "secretWrite.actions.account": {
       endpoints: [
@@ -73831,8 +73856,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         organization_secrets: "write"
-      },
-      scope: "organization"
+      }
     },
     "secretWrite.actions.repo": {
       endpoints: [
@@ -73841,8 +73865,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         secrets: "write"
-      },
-      scope: "repository"
+      }
     },
     "secretWrite.agents.account": {
       endpoints: [
@@ -73851,8 +73874,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         organization_agent_secrets: "write"
-      },
-      scope: "organization"
+      }
     },
     "secretWrite.agents.repo": {
       endpoints: [
@@ -73861,8 +73883,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         agent_secrets: "write"
-      },
-      scope: "repository"
+      }
     },
     "secretWrite.codespaces.account": {
       endpoints: [
@@ -73871,8 +73892,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         organization_codespaces_secrets: "write"
-      },
-      scope: "organization"
+      }
     },
     "secretWrite.codespaces.repo": {
       endpoints: [
@@ -73881,8 +73901,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         codespaces_secrets: "write"
-      },
-      scope: "repository"
+      }
     },
     "secretWrite.dependabot.account": {
       endpoints: [
@@ -73891,8 +73910,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         organization_dependabot_secrets: "write"
-      },
-      scope: "organization"
+      }
     },
     "secretWrite.dependabot.repo": {
       endpoints: [
@@ -73901,8 +73919,7 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         dependabot_secrets: "write"
-      },
-      scope: "repository"
+      }
     },
     "secretWrite.environment": {
       endpoints: [
@@ -73911,32 +73928,14 @@ var generated_work_permissions_default = {
       ],
       permissions: {
         environments: "write"
-      },
-      scope: "repository"
+      }
     }
   }
 };
 
 // src/work-permissions.ts
 function expectedProvisionerPermissions(targetType) {
-  const expected = {};
-  for (const unit of Object.values(generated_work_permissions_default.unit)) {
-    if (targetType !== "Organization" && unit.scope === "organization") {
-      continue;
-    }
-    mergePermissions(expected, unit.permissions);
-  }
-  return expected;
-}
-function mergePermissions(into, from) {
-  for (const permission of Object.keys(from)) {
-    const access2 = from[permission];
-    if (access2 === void 0) continue;
-    const current = into[permission];
-    if (current === void 0 || !isSufficientAccess(current, access2)) {
-      into[permission] = access2;
-    }
-  }
+  return generated_work_permissions_default.permissions.provisioner[targetType === "Organization" ? "organization" : "user"];
 }
 function workPermissionsFor(workUnit) {
   return generated_work_permissions_default.unit[workUnit].permissions;

@@ -1,6 +1,34 @@
 {
   "$comment": "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
   "apiVersion": "2026-03-10",
+  "permissions": {
+    "provisioner": {
+      "organization": {
+        "issues": "write",
+        "actions": "read",
+        "contents": "read",
+        "organization_secrets": "write",
+        "secrets": "write",
+        "organization_agent_secrets": "write",
+        "agent_secrets": "write",
+        "organization_codespaces_secrets": "write",
+        "codespaces_secrets": "write",
+        "organization_dependabot_secrets": "write",
+        "dependabot_secrets": "write",
+        "environments": "write"
+      },
+      "user": {
+        "issues": "write",
+        "actions": "read",
+        "contents": "read",
+        "secrets": "write",
+        "agent_secrets": "write",
+        "codespaces_secrets": "write",
+        "dependabot_secrets": "write",
+        "environments": "write"
+      }
+    }
+  },
   "unit": {
     "dashboard": {
       "endpoints": [
@@ -13,8 +41,7 @@
       ],
       "permissions": {
         "issues": "write"
-      },
-      "scope": "repository"
+      }
     },
     "environmentList": {
       "endpoints": [
@@ -22,8 +49,7 @@
       ],
       "permissions": {
         "actions": "read"
-      },
-      "scope": "repository"
+      }
     },
     "requesterConfig": {
       "endpoints": [
@@ -32,8 +58,7 @@
       ],
       "permissions": {
         "contents": "read"
-      },
-      "scope": "repository"
+      }
     },
     "secretWrite.actions.account": {
       "endpoints": [
@@ -42,8 +67,7 @@
       ],
       "permissions": {
         "organization_secrets": "write"
-      },
-      "scope": "organization"
+      }
     },
     "secretWrite.actions.repo": {
       "endpoints": [
@@ -52,8 +76,7 @@
       ],
       "permissions": {
         "secrets": "write"
-      },
-      "scope": "repository"
+      }
     },
     "secretWrite.agents.account": {
       "endpoints": [
@@ -62,8 +85,7 @@
       ],
       "permissions": {
         "organization_agent_secrets": "write"
-      },
-      "scope": "organization"
+      }
     },
     "secretWrite.agents.repo": {
       "endpoints": [
@@ -72,8 +94,7 @@
       ],
       "permissions": {
         "agent_secrets": "write"
-      },
-      "scope": "repository"
+      }
     },
     "secretWrite.codespaces.account": {
       "endpoints": [
@@ -82,8 +103,7 @@
       ],
       "permissions": {
         "organization_codespaces_secrets": "write"
-      },
-      "scope": "organization"
+      }
     },
     "secretWrite.codespaces.repo": {
       "endpoints": [
@@ -92,8 +112,7 @@
       ],
       "permissions": {
         "codespaces_secrets": "write"
-      },
-      "scope": "repository"
+      }
     },
     "secretWrite.dependabot.account": {
       "endpoints": [
@@ -102,8 +121,7 @@
       ],
       "permissions": {
         "organization_dependabot_secrets": "write"
-      },
-      "scope": "organization"
+      }
     },
     "secretWrite.dependabot.repo": {
       "endpoints": [
@@ -112,8 +130,7 @@
       ],
       "permissions": {
         "dependabot_secrets": "write"
-      },
-      "scope": "repository"
+      }
     },
     "secretWrite.environment": {
       "endpoints": [
@@ -122,8 +139,7 @@
       ],
       "permissions": {
         "environments": "write"
-      },
-      "scope": "repository"
+      }
     }
   }
 }

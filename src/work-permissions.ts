@@ -1,4 +1,3 @@
-import { isSufficientAccess } from "./access-level.js";
 import data from "./data/generated.work-permissions.json" with { type: "json" };
 import {
   isRepoProvisionRequestTarget,
@@ -13,32 +12,10 @@ export type WorkUnit = keyof typeof data.unit;
 export function expectedProvisionerPermissions(
   targetType: string,
 ): Permissions {
-  const expected: Permissions = {};
-
-  for (const unit of Object.values(data.unit)) {
-    if (targetType !== "Organization" && unit.scope === "organization") {
-      continue;
-    }
-
-    // eslint-disable-next-line typescript/no-unsafe-type-assertion
-    mergePermissions(expected, unit.permissions as Permissions);
-  }
-
-  return expected;
-}
-
-export function mergePermissions(into: Permissions, from: Permissions): void {
-  for (const permission of Object.keys(from)) {
-    const access = from[permission];
-
-    if (access === undefined) continue;
-
-    const current = into[permission];
-
-    if (current === undefined || !isSufficientAccess(current, access)) {
-      into[permission] = access;
-    }
-  }
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion
+  return data.permissions.provisioner[
+    targetType === "Organization" ? "organization" : "user"
+  ] as Permissions;
 }
 
 export function workPermissionsFor(workUnit: WorkUnit): Permissions {

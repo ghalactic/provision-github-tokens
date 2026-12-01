@@ -8,7 +8,6 @@ import data from "./data/generated.work-permissions.json" with { type: "json" };
 import type { Permissions } from "./type/permissions.js";
 import {
   expectedProvisionerPermissions,
-  mergePermissions,
   secretWriteUnit,
   workPermissionsFor,
   type WorkUnit,
@@ -81,27 +80,6 @@ it("maps environment secrets to the environment work unit", () => {
   ).toBe("secretWrite.environment");
 });
 
-it.each`
-  workUnit                            | scope
-  ${"dashboard"}                      | ${"repository"}
-  ${"environmentList"}                | ${"repository"}
-  ${"requesterConfig"}                | ${"repository"}
-  ${"secretWrite.actions.account"}    | ${"organization"}
-  ${"secretWrite.actions.repo"}       | ${"repository"}
-  ${"secretWrite.agents.account"}     | ${"organization"}
-  ${"secretWrite.agents.repo"}        | ${"repository"}
-  ${"secretWrite.codespaces.account"} | ${"organization"}
-  ${"secretWrite.codespaces.repo"}    | ${"repository"}
-  ${"secretWrite.dependabot.account"} | ${"organization"}
-  ${"secretWrite.dependabot.repo"}    | ${"repository"}
-  ${"secretWrite.environment"}        | ${"repository"}
-`(
-  "has $scope scope for $workUnit",
-  ({ workUnit, scope }: { workUnit: WorkUnit; scope: string }) => {
-    expect(data.unit[workUnit].scope).toBe(scope);
-  },
-);
-
 it("expects every work unit for organization installations", () => {
   expect(expectedProvisionerPermissions("Organization")).toEqual({
     issues: "write",
@@ -136,26 +114,6 @@ it("treats an unknown target type as repository scope", () => {
   expect(expectedProvisionerPermissions("Enterprise")).toEqual(
     expectedProvisionerPermissions("User"),
   );
-});
-
-it("keeps the highest access when merging permissions", () => {
-  const into: Permissions = { contents: "admin", secrets: "read" };
-
-  mergePermissions(into, { secrets: "write", members: "read" });
-
-  expect(into).toEqual({
-    contents: "admin",
-    secrets: "write",
-    members: "read",
-  });
-
-  mergePermissions(into, { secrets: "read" });
-
-  expect(into.secrets).toBe("write");
-
-  mergePermissions(into, { metadata: undefined });
-
-  expect(into).not.toHaveProperty("metadata");
 });
 
 it("has a case for every generated work unit", () => {
