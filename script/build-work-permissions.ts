@@ -91,7 +91,7 @@ const source = resolve(
 );
 const destination = resolve(
   import.meta.dirname,
-  "../src/data/generated.work-permissions.v1.json",
+  "../src/data/generated.work-permissions.json",
 );
 
 const data = JSON.parse(await readFile(source, "utf8")) as PermissionData;

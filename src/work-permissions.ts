@@ -1,5 +1,5 @@
 import { isSufficientAccess } from "./access-level.js";
-import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
+import data from "./data/generated.work-permissions.json" with { type: "json" };
 import {
   isRepoProvisionRequestTarget,
   type GitHubAccountProvisionRequestTarget,

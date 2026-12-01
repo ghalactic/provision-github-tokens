@@ -73786,8 +73786,8 @@ function requestErrorHasError(error2, match) {
   return false;
 }
 
-// src/data/generated.work-permissions.v1.json
-var generated_work_permissions_v1_default = {
+// src/data/generated.work-permissions.json
+var generated_work_permissions_default = {
   $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
   apiVersion: "2026-03-10",
   unit: {
@@ -73920,7 +73920,7 @@ var generated_work_permissions_v1_default = {
 // src/work-permissions.ts
 function expectedProvisionerPermissions(targetType) {
   const expected = {};
-  for (const unit of Object.values(generated_work_permissions_v1_default.unit)) {
+  for (const unit of Object.values(generated_work_permissions_default.unit)) {
     if (targetType !== "Organization" && unit.scope === "organization") {
       continue;
     }
@@ -73939,7 +73939,7 @@ function mergePermissions(into, from) {
   }
 }
 function workPermissionsFor(workUnit) {
-  return generated_work_permissions_v1_default.unit[workUnit].permissions;
+  return generated_work_permissions_default.unit[workUnit].permissions;
 }
 function secretWriteUnit(target) {
   if (target.type === "environment") return "secretWrite.environment";

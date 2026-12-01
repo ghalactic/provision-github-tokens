@@ -4,7 +4,7 @@ import {
   createTestEnvironmentProvisionRequestTarget,
   createTestRepoProvisionRequestTarget,
 } from "../test/provision-request.js";
-import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
+import data from "./data/generated.work-permissions.json" with { type: "json" };
 import type { Permissions } from "./type/permissions.js";
 import {
   expectedProvisionerPermissions,
