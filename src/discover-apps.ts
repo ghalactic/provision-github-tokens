@@ -13,10 +13,6 @@ import type { AppInput } from "./type/input.js";
 import type { Permissions } from "./type/permissions.js";
 import { expectedProvisionerPermissions } from "./work-permissions.js";
 
-export const INSTALLATION_ISSUES_SENTENCE =
-  "One or more app installations are suspended or missing required " +
-  "permissions. Re-run with debug logging enabled for details.";
-
 export async function discoverApps(
   octokitFactory: OctokitFactory,
   appRegistry: AppRegistry,
@@ -53,7 +49,10 @@ export async function discoverApps(
   );
 
   if (installationIssueCount > 0) {
-    warning(`⚠️ ${INSTALLATION_ISSUES_SENTENCE}`);
+    warning(
+      "⚠️ One or more app installations are suspended or missing required " +
+        "permissions. Re-run with debug logging enabled for details.",
+    );
   }
 
   return { installationIssueCount };

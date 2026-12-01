@@ -73958,7 +73958,6 @@ var ACCOUNT_SECRET_WRITE_UNITS = {
 };
 
 // src/discover-apps.ts
-var INSTALLATION_ISSUES_SENTENCE = "One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details.";
 async function discoverApps(octokitFactory, appRegistry, appsInput) {
   let appIndex = 0;
   let appCount = 0;
@@ -73985,7 +73984,9 @@ async function discoverApps(octokitFactory, appRegistry, appsInput) {
     `Discovered ${pluralize(instCount, "installation", "installations")} of ${pluralize(appCount, "app", "apps")}`
   );
   if (installationIssueCount > 0) {
-    warning(`\u26A0\uFE0F ${INSTALLATION_ISSUES_SENTENCE}`);
+    warning(
+      "\u26A0\uFE0F One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details."
+    );
   }
   return { installationIssueCount };
 }
@@ -123578,7 +123579,14 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
     if (installationIssueCount < 1) return [];
     return [
       heading2(3, text2("App installation issues")),
-      gfmAlert("WARNING", paragraph2(text2(INSTALLATION_ISSUES_SENTENCE)))
+      gfmAlert(
+        "WARNING",
+        paragraph2(
+          text2(
+            "One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details."
+          )
+        )
+      )
     ];
   }
   function configIssuesSection() {

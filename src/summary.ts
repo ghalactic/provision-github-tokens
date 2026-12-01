@@ -3,7 +3,6 @@ import type { AuthorizeResult } from "./authorizer.js";
 import { ValidateError } from "./config/validation.js";
 import { ParseYamlError } from "./config/yaml.js";
 import type { Context } from "./context.js";
-import { INSTALLATION_ISSUES_SENTENCE } from "./discover-apps.js";
 import type { DiscoveredRequester } from "./discover-requesters.js";
 import {
   accountOrRepoRefToString,
@@ -132,7 +131,15 @@ export function renderSummary(
 
     return [
       heading(3, text("App installation issues")),
-      gfmAlert("WARNING", paragraph(text(INSTALLATION_ISSUES_SENTENCE))),
+      gfmAlert(
+        "WARNING",
+        paragraph(
+          text(
+            "One or more app installations are suspended or missing required " +
+              "permissions. Re-run with debug logging enabled for details.",
+          ),
+        ),
+      ),
     ];
   }
 
