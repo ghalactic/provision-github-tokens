@@ -1,6 +1,34 @@
 {
   "$comment": "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
   "apiVersion": "2026-03-10",
+  "permissions": {
+    "provisioner": {
+      "organization": {
+        "issues": "write",
+        "actions": "read",
+        "contents": "read",
+        "organization_secrets": "write",
+        "secrets": "write",
+        "organization_agent_secrets": "write",
+        "agent_secrets": "write",
+        "organization_codespaces_secrets": "write",
+        "codespaces_secrets": "write",
+        "organization_dependabot_secrets": "write",
+        "dependabot_secrets": "write",
+        "environments": "write"
+      },
+      "user": {
+        "issues": "write",
+        "actions": "read",
+        "contents": "read",
+        "secrets": "write",
+        "agent_secrets": "write",
+        "codespaces_secrets": "write",
+        "dependabot_secrets": "write",
+        "environments": "write"
+      }
+    }
+  },
   "unit": {
     "dashboard": {
       "endpoints": [

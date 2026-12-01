@@ -4,9 +4,10 @@ import {
   createTestEnvironmentProvisionRequestTarget,
   createTestRepoProvisionRequestTarget,
 } from "../test/provision-request.js";
-import data from "./data/generated.work-permissions.v1.json" with { type: "json" };
+import data from "./data/generated.work-permissions.json" with { type: "json" };
 import type { Permissions } from "./type/permissions.js";
 import {
+  expectedProvisionerPermissions,
   secretWriteUnit,
   workPermissionsFor,
   type WorkUnit,
@@ -77,6 +78,42 @@ it("maps environment secrets to the environment work unit", () => {
       ),
     ),
   ).toBe("secretWrite.environment");
+});
+
+it("expects every work unit for organization installations", () => {
+  expect(expectedProvisionerPermissions("Organization")).toEqual({
+    issues: "write",
+    actions: "read",
+    contents: "read",
+    organization_secrets: "write",
+    secrets: "write",
+    organization_agent_secrets: "write",
+    agent_secrets: "write",
+    organization_codespaces_secrets: "write",
+    codespaces_secrets: "write",
+    organization_dependabot_secrets: "write",
+    dependabot_secrets: "write",
+    environments: "write",
+  });
+});
+
+it("expects only repository work units for user installations", () => {
+  expect(expectedProvisionerPermissions("User")).toEqual({
+    issues: "write",
+    actions: "read",
+    contents: "read",
+    secrets: "write",
+    agent_secrets: "write",
+    codespaces_secrets: "write",
+    dependabot_secrets: "write",
+    environments: "write",
+  });
+});
+
+it("rejects an unknown target type", () => {
+  expect(() => expectedProvisionerPermissions("Enterprise")).toThrow(
+    'Invariant violation: unknown installation target type "Enterprise"',
+  );
 });
 
 it("has a case for every generated work unit", () => {

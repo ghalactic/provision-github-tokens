@@ -60479,19 +60479,19 @@ function createAppRegistry(repoRegistry) {
       return found;
     }
   };
-  function isEligibleInstallation(instReg, account, permissions, designation) {
+  function isEligibleInstallation(instReg, account, permissions, designation2) {
     const { installation } = instReg;
     if (accountsByInstallation[installation.id] !== account) return false;
     if (installation.suspended_at) {
       debug(
-        `Skipping suspended ${designation} app ${installation.app_id} installation ${installation.id}`
+        `Skipping suspended ${designation2} app ${installation.app_id} installation ${installation.id}`
       );
       return false;
     }
     const missing = missingPermissions(installation.permissions, permissions);
     if (Object.keys(missing).length > 0) {
       debug(
-        `Skipping ${designation} app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
+        `Skipping ${designation2} app ${installation.app_id} installation ${installation.id} because it's missing permissions ${JSON.stringify(missing)}`
       );
       return false;
     }
@@ -73786,261 +73786,38 @@ function requestErrorHasError(error2, match) {
   return false;
 }
 
-// src/discover-apps.ts
-async function discoverApps(octokitFactory, appRegistry, appsInput) {
-  let appIndex = 0;
-  let appCount = 0;
-  let instCount = 0;
-  for (const appInput of appsInput) {
-    try {
-      instCount += await discoverApp(
-        octokitFactory,
-        appRegistry,
-        appsInput,
-        appInput,
-        appIndex++
-      );
-      ++appCount;
-    } catch (cause) {
-      debug(`Failed to discover app ${appInput.appId}: ${errorMessage(cause)}`);
-      error(`Failed to discover app at index ${appIndex}`);
-    }
-  }
-  info(
-    `Discovered ${pluralize(instCount, "installation", "installations")} of ${pluralize(appCount, "app", "apps")}`
-  );
-}
-async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, appIndex) {
-  if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
-    debug(`Skipping discovery of disabled app ${appInput.appId}`);
-    return 0;
-  }
-  const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
-  let app;
-  try {
-    ({ data: app } = await appOctokit.rest.apps.getAuthenticated());
-  } catch (error2) {
-    handleRequestError(error2, {
-      401: () => {
-        debug(`App ${appInput.appId} has incorrect credentials - skipping`);
-        warning(
-          `App at index ${appIndex} has incorrect credentials - skipping`
-        );
-      },
-      404: () => {
-        debug(`App ${appInput.appId} not found - skipping`);
-        warning(`App at index ${appIndex} not found - skipping`);
-      }
-    });
-    return 0;
-  }
-  if (!app) {
-    debug(`App ${appInput.appId} can't access itself`);
-    throw new Error(
-      `Invariant violation: App at index ${appIndex} can't access itself`
-    );
-  }
-  debug(`Discovered app ${JSON.stringify(app.name)} (${app.slug} / ${app.id})`);
-  if (appInput.issuer.enabled) {
-    const roles = appInput.issuer.roles.length < 1 ? "no roles" : `roles ${JSON.stringify(appInput.issuer.roles)}`;
-    debug(`App ${app.id} is a token issuer with ${roles}`);
-  }
-  if (appInput.provisioner.enabled) {
-    debug(`App ${app.id} is a token provisioner`);
-  }
-  appRegistry.registerApp({
-    app,
-    issuer: appInput.issuer,
-    provisioner: appInput.provisioner
-  });
-  const [instSuccessCount, instFailureCount] = await discoverInstallations(
-    octokitFactory,
-    appRegistry,
-    appsInput,
-    appInput,
-    appOctokit,
-    app,
-    appIndex
-  );
-  debug(
-    `Discovered ${pluralize(instSuccessCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
-  );
-  if (instFailureCount > 0) {
-    debug(
-      `Failed to discover ${pluralize(instFailureCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
-    );
-  }
-  return instSuccessCount;
-}
-async function discoverInstallations(octokitFactory, appRegistry, appsInput, appInput, appOctokit, app, appIndex) {
-  const installationPages = appOctokit.paginate.iterator(
-    appOctokit.rest.apps.listInstallations
-  );
-  let successCount = 0;
-  let failureCount = 0;
-  for await (const { data: installations } of installationPages) {
-    for (const installation of installations) {
-      try {
-        await discoverInstallation(
-          octokitFactory,
-          appRegistry,
-          appsInput,
-          appInput,
-          installation
-        );
-        ++successCount;
-      } catch (cause) {
-        ++failureCount;
-        debug(
-          `Failed to discover installation ${installation.id} for app ${appInput.appId}: ${errorMessage(cause)}`
-        );
-        error(
-          `Failed to discover installation for app at index ${appIndex}`
-        );
-      }
-    }
-  }
-  return [successCount, failureCount];
-}
-async function discoverInstallation(octokitFactory, appRegistry, appsInput, appInput, installation) {
-  const installationOctokit = octokitFactory.installationOctokit(
-    appsInput,
-    appInput.appId,
-    installation.id
-  );
-  const repoPages = installationOctokit.paginate.iterator(
-    installationOctokit.rest.apps.listReposAccessibleToInstallation
-  );
-  const repos = [];
-  const repoNames = [];
-  for await (const { data } of repoPages) {
-    for (const repo of data) {
-      repos.push(repo);
-      repoNames.push(repo.full_name);
-    }
-  }
-  const account = installation.account && "login" in installation.account ? installation.account.login : void 0;
-  if (account == null) {
-    debug(
-      `Skipping discovery of app ${appInput.appId} installation ${installation.id} because it isn't associated with a named account`
-    );
-    return;
-  }
-  debug(
-    `Discovered app ${appInput.appId} installation ${installation.id} for account ${account}`
-  );
-  if (isEmptyPermissions(installation.permissions)) {
-    debug(`Installation ${installation.id} has no permissions`);
-  } else {
-    debug(
-      `Installation ${installation.id} has permissions ` + JSON.stringify(installation.permissions)
-    );
-  }
-  if (installation.repository_selection === "all") {
-    debug(
-      `Installation ${installation.id} has access to all repos ` + JSON.stringify(repoNames)
-    );
-  } else if (repos.length < 1) {
-    debug(`Installation ${installation.id} has access to no repos`);
-  } else {
-    debug(
-      `Installation ${installation.id} has access to selected repos ` + JSON.stringify(repoNames)
-    );
-  }
-  appRegistry.registerInstallation({ installation, repos });
-}
-
-// src/token-reference.ts
-function normalizeTokenReference(definingRepo, reference) {
-  if (!reference) throw new Error("Token reference can't be empty");
-  const dotIdx = reference.lastIndexOf(".");
-  if (dotIdx === -1) return `${repoRefToString(definingRepo)}.${reference}`;
-  const namePart = reference.slice(dotIdx + 1);
-  const repoParts = reference.slice(0, dotIdx).split("/");
-  if (repoParts.length !== 2) {
-    throw new Error(
-      `Token reference ${JSON.stringify(reference)} repo part must contain exactly one slash`
-    );
-  }
-  const [accountPart, repoPart] = repoParts;
-  if (!accountPart) {
-    throw new Error(
-      `Token reference ${JSON.stringify(reference)} repo account part can't be empty`
-    );
-  }
-  if (!repoPart) {
-    throw new Error(
-      `Token reference ${JSON.stringify(reference)} repo name part can't be empty`
-    );
-  }
-  return accountPart === "." ? repoRefToString(createRepoRef(definingRepo.account, repoPart)) + `.${namePart}` : reference;
-}
-
-// src/config/requester-config.ts
-function parseRequesterConfig(definingRepo, configPath, configYaml) {
-  let config;
-  try {
-    config = validateRequester(
-      parseYaml(
-        {},
-        configYaml,
-        `${repoRefToString(definingRepo)}/${configPath}`
-      )
-    );
-  } catch (cause) {
-    debug(`Parsing of requester configuration failed: ${errorMessage(cause)}`);
-    throw new Error("Parsing of requester configuration failed", { cause });
-  }
-  return normalizeRequesterConfig(definingRepo, config);
-}
-function normalizeRequesterConfig(definingRepo, config) {
-  for (const name in config.tokens) {
-    const token = config.tokens[name];
-    token.as ??= void 0;
-    token.account ??= definingRepo.account;
-  }
-  for (const name in config.provision.secrets) {
-    const secret = config.provision.secrets[name];
-    secret.token = normalizeTokenReference(definingRepo, secret.token);
-    const repos = {};
-    for (const pattern in secret.github.repos) {
-      repos[normalizeGitHubPattern(definingRepo, pattern)] = secret.github.repos[pattern];
-    }
-    secret.github.repos = repos;
-  }
-  return config;
-}
-
-// src/try-each.ts
-async function tryEach(fn, shouldTryNext, candidates2) {
-  if (candidates2.length < 1) {
-    throw new Error("Invariant violation: Expected at least one candidate");
-  }
-  const failures = [];
-  for (let i2 = 0; i2 < candidates2.length; ++i2) {
-    const candidate = candidates2[i2];
-    try {
-      return {
-        type: "SUCCEEDED",
-        failures,
-        candidate,
-        value: await fn(candidate)
-      };
-    } catch (error2) {
-      const failure = { candidate, error: error2 };
-      failures.push(failure);
-      if (!shouldTryNext(failure) && i2 + 1 < candidates2.length) {
-        return { type: "FAILED", failures, exhausted: false };
-      }
-    }
-  }
-  return { type: "FAILED", failures, exhausted: true };
-}
-
-// src/data/generated.work-permissions.v1.json
-var generated_work_permissions_v1_default = {
+// src/data/generated.work-permissions.json
+var generated_work_permissions_default = {
   $comment: "Generated from GitHub App permissions for API version 2026-03-10. Do not edit.",
   apiVersion: "2026-03-10",
+  permissions: {
+    provisioner: {
+      organization: {
+        issues: "write",
+        actions: "read",
+        contents: "read",
+        organization_secrets: "write",
+        secrets: "write",
+        organization_agent_secrets: "write",
+        agent_secrets: "write",
+        organization_codespaces_secrets: "write",
+        codespaces_secrets: "write",
+        organization_dependabot_secrets: "write",
+        dependabot_secrets: "write",
+        environments: "write"
+      },
+      user: {
+        issues: "write",
+        actions: "read",
+        contents: "read",
+        secrets: "write",
+        agent_secrets: "write",
+        codespaces_secrets: "write",
+        dependabot_secrets: "write",
+        environments: "write"
+      }
+    }
+  },
   unit: {
     dashboard: {
       endpoints: [
@@ -74157,8 +73934,20 @@ var generated_work_permissions_v1_default = {
 };
 
 // src/work-permissions.ts
+function expectedProvisionerPermissions(targetType) {
+  switch (targetType) {
+    case "Organization":
+      return generated_work_permissions_default.permissions.provisioner.organization;
+    case "User":
+      return generated_work_permissions_default.permissions.provisioner.user;
+    default:
+      throw new Error(
+        `Invariant violation: unknown installation target type "${targetType}"`
+      );
+  }
+}
 function workPermissionsFor(workUnit) {
-  return generated_work_permissions_v1_default.unit[workUnit].permissions;
+  return generated_work_permissions_default.unit[workUnit].permissions;
 }
 function secretWriteUnit(target) {
   if (target.type === "environment") return "secretWrite.environment";
@@ -74176,6 +73965,323 @@ var ACCOUNT_SECRET_WRITE_UNITS = {
   codespaces: "secretWrite.codespaces.account",
   dependabot: "secretWrite.dependabot.account"
 };
+
+// src/discover-apps.ts
+async function discoverApps(octokitFactory, appRegistry, appsInput) {
+  let appIndex = 0;
+  let appCount = 0;
+  let instCount = 0;
+  let installationIssueCount = 0;
+  for (const appInput of appsInput) {
+    try {
+      const discovery = await discoverApp(
+        octokitFactory,
+        appRegistry,
+        appsInput,
+        appInput,
+        appIndex++
+      );
+      instCount += discovery.successCount;
+      installationIssueCount += discovery.issueCount;
+      ++appCount;
+    } catch (cause) {
+      debug(`Failed to discover app ${appInput.appId}: ${errorMessage(cause)}`);
+      error(`Failed to discover app at index ${appIndex}`);
+    }
+  }
+  info(
+    `Discovered ${pluralize(instCount, "installation", "installations")} of ${pluralize(appCount, "app", "apps")}`
+  );
+  if (installationIssueCount > 0) {
+    warning(
+      "\u26A0\uFE0F One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details."
+    );
+  }
+  return { installationIssueCount };
+}
+async function discoverApp(octokitFactory, appRegistry, appsInput, appInput, appIndex) {
+  if (!appInput.issuer.enabled && !appInput.provisioner.enabled) {
+    debug(`Skipping discovery of disabled app ${appInput.appId}`);
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
+  }
+  const appOctokit = octokitFactory.appOctokit(appsInput, appInput.appId);
+  let app;
+  try {
+    ({ data: app } = await appOctokit.rest.apps.getAuthenticated());
+  } catch (error2) {
+    handleRequestError(error2, {
+      401: () => {
+        debug(`App ${appInput.appId} has incorrect credentials - skipping`);
+        warning(
+          `App at index ${appIndex} has incorrect credentials - skipping`
+        );
+      },
+      404: () => {
+        debug(`App ${appInput.appId} not found - skipping`);
+        warning(`App at index ${appIndex} not found - skipping`);
+      }
+    });
+    return { successCount: 0, failureCount: 0, issueCount: 0 };
+  }
+  if (!app) {
+    debug(`App ${appInput.appId} can't access itself`);
+    throw new Error(
+      `Invariant violation: App at index ${appIndex} can't access itself`
+    );
+  }
+  debug(`Discovered app ${JSON.stringify(app.name)} (${app.slug} / ${app.id})`);
+  if (appInput.issuer.enabled) {
+    const roles = appInput.issuer.roles.length < 1 ? "no roles" : `roles ${JSON.stringify(appInput.issuer.roles)}`;
+    debug(`App ${app.id} is a token issuer with ${roles}`);
+  }
+  if (appInput.provisioner.enabled) {
+    debug(`App ${app.id} is a token provisioner`);
+  }
+  appRegistry.registerApp({
+    app,
+    issuer: appInput.issuer,
+    provisioner: appInput.provisioner
+  });
+  const discovery = await discoverInstallations(
+    octokitFactory,
+    appRegistry,
+    appsInput,
+    appInput,
+    appOctokit,
+    app,
+    appIndex
+  );
+  debug(
+    `Discovered ${pluralize(discovery.successCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
+  );
+  if (discovery.failureCount > 0) {
+    debug(
+      `Failed to discover ${pluralize(discovery.failureCount, "installation", "installations")} of ${JSON.stringify(app.name)}`
+    );
+  }
+  return discovery;
+}
+async function discoverInstallations(octokitFactory, appRegistry, appsInput, appInput, appOctokit, app, appIndex) {
+  const installationPages = appOctokit.paginate.iterator(
+    appOctokit.rest.apps.listInstallations
+  );
+  let successCount = 0;
+  let failureCount = 0;
+  let issueCount = 0;
+  for await (const { data: installations } of installationPages) {
+    for (const installation of installations) {
+      const outcome = await discoverInstallation(
+        octokitFactory,
+        appRegistry,
+        appsInput,
+        appInput,
+        app,
+        installation
+      );
+      if (outcome.registered) ++successCount;
+      if (outcome.hasIssues) ++issueCount;
+      if (outcome.failure) {
+        ++failureCount;
+        logInstallationFailure(
+          installation,
+          appInput,
+          appIndex,
+          outcome.failure.error
+        );
+      }
+    }
+  }
+  return { successCount, failureCount, issueCount };
+}
+async function discoverInstallation(octokitFactory, appRegistry, appsInput, appInput, app, installation) {
+  const account = installation.account && "login" in installation.account ? installation.account.login : void 0;
+  if (account == null) {
+    debug(
+      `Skipping discovery of app ${appInput.appId} installation ${installation.id} because it isn't associated with a named account`
+    );
+    return { registered: false, hasIssues: false };
+  }
+  debug(
+    `Discovered app ${appInput.appId} installation ${installation.id} for account ${account}`
+  );
+  const suspended = installation.suspended_at != null;
+  const missing = appInput.provisioner.enabled ? missingPermissions(
+    installation.permissions,
+    expectedProvisionerPermissions(installation.target_type)
+  ) : {};
+  const hasMissingPermissions = Object.keys(missing).length > 0;
+  if (suspended || hasMissingPermissions) {
+    debugInstallationIssues(appInput, app, installation, account, missing);
+  }
+  if (suspended) return { registered: false, hasIssues: true };
+  try {
+    const installationOctokit = octokitFactory.installationOctokit(
+      appsInput,
+      appInput.appId,
+      installation.id
+    );
+    const repoPages = installationOctokit.paginate.iterator(
+      installationOctokit.rest.apps.listReposAccessibleToInstallation
+    );
+    const repos = [];
+    const repoNames = [];
+    for await (const { data } of repoPages) {
+      for (const repo of data) {
+        repos.push(repo);
+        repoNames.push(repo.full_name);
+      }
+    }
+    if (isEmptyPermissions(installation.permissions)) {
+      debug(`Installation ${installation.id} has no permissions`);
+    } else {
+      debug(
+        `Installation ${installation.id} has permissions ` + JSON.stringify(installation.permissions)
+      );
+    }
+    if (installation.repository_selection === "all") {
+      debug(
+        `Installation ${installation.id} has access to all repos ` + JSON.stringify(repoNames)
+      );
+    } else if (repos.length < 1) {
+      debug(`Installation ${installation.id} has access to no repos`);
+    } else {
+      debug(
+        `Installation ${installation.id} has access to selected repos ` + JSON.stringify(repoNames)
+      );
+    }
+    appRegistry.registerInstallation({ installation, repos });
+  } catch (error2) {
+    return {
+      registered: false,
+      hasIssues: hasMissingPermissions,
+      failure: { error: error2 }
+    };
+  }
+  return { registered: true, hasIssues: hasMissingPermissions };
+}
+function logInstallationFailure(installation, appInput, appIndex, cause) {
+  debug(
+    `Failed to discover installation ${installation.id} for app ${appInput.appId}: ${errorMessage(cause)}`
+  );
+  error(`Failed to discover installation for app at index ${appIndex}`);
+}
+function debugInstallationIssues(appInput, app, installation, account, missing) {
+  const lines = [
+    `App installation ${installation.id} has issues:`,
+    `  - App: ${JSON.stringify(app.name)} / ${app.slug} / ${app.id}`,
+    `  - Installed in: ${account}`,
+    `  - Designation: ${designation(appInput)}`
+  ];
+  if (installation.suspended_at != null) {
+    const suspendedBy = installation.suspended_by;
+    const suspendedAt = installation.suspended_at;
+    lines.push(
+      suspendedBy ? `  - Was suspended at ${suspendedAt} by ${suspendedBy.login}` : `  - Was suspended at ${suspendedAt}`
+    );
+  }
+  const missingNames = Object.keys(missing);
+  if (missingNames.length > 0) {
+    missingNames.sort((a2, b2) => a2.localeCompare(b2));
+    lines.push("  - Is missing permissions:");
+    for (const permission of missingNames) {
+      lines.push(`    - ${permission}: ${missing[permission]}`);
+    }
+  }
+  debug(lines.join("\n"));
+}
+function designation(appInput) {
+  const roles = [];
+  if (appInput.issuer.enabled) roles.push("issuer");
+  if (appInput.provisioner.enabled) roles.push("provisioner");
+  return roles.join(", ");
+}
+
+// src/token-reference.ts
+function normalizeTokenReference(definingRepo, reference) {
+  if (!reference) throw new Error("Token reference can't be empty");
+  const dotIdx = reference.lastIndexOf(".");
+  if (dotIdx === -1) return `${repoRefToString(definingRepo)}.${reference}`;
+  const namePart = reference.slice(dotIdx + 1);
+  const repoParts = reference.slice(0, dotIdx).split("/");
+  if (repoParts.length !== 2) {
+    throw new Error(
+      `Token reference ${JSON.stringify(reference)} repo part must contain exactly one slash`
+    );
+  }
+  const [accountPart, repoPart] = repoParts;
+  if (!accountPart) {
+    throw new Error(
+      `Token reference ${JSON.stringify(reference)} repo account part can't be empty`
+    );
+  }
+  if (!repoPart) {
+    throw new Error(
+      `Token reference ${JSON.stringify(reference)} repo name part can't be empty`
+    );
+  }
+  return accountPart === "." ? repoRefToString(createRepoRef(definingRepo.account, repoPart)) + `.${namePart}` : reference;
+}
+
+// src/config/requester-config.ts
+function parseRequesterConfig(definingRepo, configPath, configYaml) {
+  let config;
+  try {
+    config = validateRequester(
+      parseYaml(
+        {},
+        configYaml,
+        `${repoRefToString(definingRepo)}/${configPath}`
+      )
+    );
+  } catch (cause) {
+    debug(`Parsing of requester configuration failed: ${errorMessage(cause)}`);
+    throw new Error("Parsing of requester configuration failed", { cause });
+  }
+  return normalizeRequesterConfig(definingRepo, config);
+}
+function normalizeRequesterConfig(definingRepo, config) {
+  for (const name in config.tokens) {
+    const token = config.tokens[name];
+    token.as ??= void 0;
+    token.account ??= definingRepo.account;
+  }
+  for (const name in config.provision.secrets) {
+    const secret = config.provision.secrets[name];
+    secret.token = normalizeTokenReference(definingRepo, secret.token);
+    const repos = {};
+    for (const pattern in secret.github.repos) {
+      repos[normalizeGitHubPattern(definingRepo, pattern)] = secret.github.repos[pattern];
+    }
+    secret.github.repos = repos;
+  }
+  return config;
+}
+
+// src/try-each.ts
+async function tryEach(fn, shouldTryNext, candidates2) {
+  if (candidates2.length < 1) {
+    throw new Error("Invariant violation: Expected at least one candidate");
+  }
+  const failures = [];
+  for (let i2 = 0; i2 < candidates2.length; ++i2) {
+    const candidate = candidates2[i2];
+    try {
+      return {
+        type: "SUCCEEDED",
+        failures,
+        candidate,
+        value: await fn(candidate)
+      };
+    } catch (error2) {
+      const failure = { candidate, error: error2 };
+      failures.push(failure);
+      if (!shouldTryNext(failure) && i2 + 1 < candidates2.length) {
+        return { type: "FAILED", failures, exhausted: false };
+      }
+    }
+  }
+  return { type: "FAILED", failures, exhausted: true };
+}
 
 // src/discover-requesters.ts
 var CONFIG_PATH = ".github/ghalactic/provision-github-tokens.yml";
@@ -123418,7 +123524,7 @@ var LINK_REF_PREFIX = "gh/";
 var MAX_ROWS = 1e3;
 var FALLBACK_FOOTNOTE_ID = "fallback";
 var FALLBACK_FOOTNOTE_TEXT = "One or more issuers or provisioners failed, and a fallback was used. Re-run with debug logging enabled for details.";
-function renderSummary(context, requesters, authResult, tokenCreationResults, provisionResults) {
+function renderSummary(context, requesters, authResult, tokenCreationResults, provisionResults, installationIssueCount) {
   const { provisionResults: authResults } = authResult;
   const allConfigIssues = discoveredConfigIssues();
   const configIssues = allConfigIssues.slice(0, MAX_ROWS);
@@ -123450,6 +123556,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
   }
   const definitions = {};
   return toMarkdown2([
+    ...installationIssuesSection(),
     ...configIssuesSection(),
     statsHeading(),
     ...emptySection(),
@@ -123476,6 +123583,20 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
       )
     );
     return configIssues2;
+  }
+  function installationIssuesSection() {
+    if (installationIssueCount < 1) return [];
+    return [
+      heading2(3, text2("App installation issues")),
+      gfmAlert(
+        "WARNING",
+        paragraph2(
+          text2(
+            "One or more app installations are suspended or missing required permissions. Re-run with debug logging enabled for details."
+          )
+        )
+      )
+    ];
   }
   function configIssuesSection() {
     if (configIssues.length < 1) return [];
@@ -123541,7 +123662,7 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
     );
   }
   function emptySection() {
-    if (allConfigIssues.length > 0 || authResults.length > 0 || authResult.tokenResults.length > 0) {
+    if (installationIssueCount > 0 || allConfigIssues.length > 0 || authResults.length > 0 || authResult.tokenResults.length > 0) {
       return [];
     }
     return [
@@ -124318,8 +124439,8 @@ try {
     encryptSecret
   );
   const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
-  await group("Discovering apps", async () => {
-    await discoverApps(octokitFactory, appRegistry, appsInput);
+  const discovery = await group("Discovering apps", async () => {
+    return await discoverApps(octokitFactory, appRegistry, appsInput);
   });
   const requesters = await group("Discovering requesters", async () => {
     const requesters2 = await discoverRequesters(
@@ -124356,7 +124477,8 @@ try {
     requesters,
     authorizeResult,
     tokenCreationResults,
-    provisionResults
+    provisionResults,
+    discovery.installationIssueCount
   );
   await summary.addRaw(summaryMarkdown).write();
   setOutput("summary", summaryMarkdown);

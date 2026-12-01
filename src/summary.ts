@@ -51,6 +51,7 @@ export function renderSummary(
     ProvisionAuthResult,
     Map<ProvisionAuthTargetResult, ProvisionResult>
   >,
+  installationIssueCount: number,
 ): string {
   const { provisionResults: authResults } = authResult;
 
@@ -92,6 +93,7 @@ export function renderSummary(
   const definitions: Record<string, string> = {};
 
   return toMarkdown([
+    ...installationIssuesSection(),
     ...configIssuesSection(),
     statsHeading(),
     ...emptySection(),
@@ -122,6 +124,23 @@ export function renderSummary(
     );
 
     return configIssues;
+  }
+
+  function installationIssuesSection(): RootContent[] {
+    if (installationIssueCount < 1) return [];
+
+    return [
+      heading(3, text("App installation issues")),
+      gfmAlert(
+        "WARNING",
+        paragraph(
+          text(
+            "One or more app installations are suspended or missing required " +
+              "permissions. Re-run with debug logging enabled for details.",
+          ),
+        ),
+      ),
+    ];
   }
 
   function configIssuesSection(): RootContent[] {
@@ -204,6 +223,7 @@ export function renderSummary(
 
   function emptySection(): RootContent[] {
     if (
+      installationIssueCount > 0 ||
       allConfigIssues.length > 0 ||
       authResults.length > 0 ||
       authResult.tokenResults.length > 0
