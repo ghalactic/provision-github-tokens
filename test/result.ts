@@ -13,11 +13,11 @@ import type {
 import type { ProvisionSecretsRule } from "../src/type/provision-rule.js";
 import type {
   TokenAuthResourceResultRuleResult,
-  TokenAuthResourceResultWithVisibility,
   TokenAuthResult,
   TokenAuthResultAllRepos,
   TokenAuthResultNoRepos,
   TokenAuthResultSelectedRepos,
+  TokenAuthSelectedRepoResult,
 } from "../src/type/token-auth-result.js";
 import type {
   TokenCreationCreatedResult,
@@ -65,6 +65,7 @@ export function createTestTokenAuthResult(
           have: permissions,
           isSufficient,
           visibility: "private",
+          customProperties: {},
         },
       },
       permissions,
@@ -226,10 +227,10 @@ function defaultTokenRequest(
 }
 
 function normalizeTokenResources(
-  results: Record<string, TokenAuthResourceResultWithVisibility>,
+  results: Record<string, TokenAuthSelectedRepoResult>,
   have: Permissions,
-): Record<string, TokenAuthResourceResultWithVisibility> {
-  const normalized: Record<string, TokenAuthResourceResultWithVisibility> = {};
+): Record<string, TokenAuthSelectedRepoResult> {
+  const normalized: Record<string, TokenAuthSelectedRepoResult> = {};
 
   for (const [repo, resource] of Object.entries(results)) {
     normalized[repo] =

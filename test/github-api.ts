@@ -4,6 +4,7 @@ import type { components } from "@octokit/openapi-types";
 import { createHash } from "node:crypto";
 import openapiSampler from "openapi-sampler";
 import type { InstallationRegistration } from "../src/app-registry.js";
+import type { CustomProperties } from "../src/type/custom-properties.js";
 import type {
   App,
   Commit,
@@ -244,6 +245,7 @@ export function createTestRepo(
   account: string,
   name: string,
   visibility: string,
+  customProperties?: CustomProperties,
 ): InstallationRepo {
   return {
     ...sampleInstallationRepo,
@@ -252,6 +254,7 @@ export function createTestRepo(
     full_name: `${account}/${name}`,
     owner: { ...sampleInstallationRepo.owner, login: account },
     visibility,
+    custom_properties: customProperties,
   };
 }
 

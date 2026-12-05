@@ -625,11 +625,13 @@ const selectedRepos: AccountSecretSelectedRepos = {
       ref: { account: "account-a", repo: "repo-a" },
       id: 111,
       visibility: "private",
+      customProperties: {},
     },
     {
       ref: { account: "account-a", repo: "repo-b" },
       id: 222,
       visibility: "private",
+      customProperties: {},
     },
   ],
 };

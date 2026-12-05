@@ -8,6 +8,7 @@ import { createTestEnvironmentResolver } from "../test/environment-resolver.js";
 import {
   createTestApps,
   createTestInstallationAccounts,
+  createTestRepo,
 } from "../test/github-api.js";
 import { createTestAccountProvisionRequestTarget } from "../test/provision-request.js";
 import { createTestRepoRegistry } from "../test/repo-registry.js";
@@ -532,8 +533,18 @@ it("supports selected-repo account targets", async () => {
     createTestAccountProvisionRequestTarget("actions", "account-a", {
       patterns: ["repo-*"],
       repos: [
-        { ref: repoA, id: 2536791224, visibility: "private" },
-        { ref: repoB, id: 772360969, visibility: "private" },
+        {
+          ref: repoA,
+          id: 2536791224,
+          visibility: "private",
+          customProperties: {},
+        },
+        {
+          ref: repoB,
+          id: 772360969,
+          visibility: "private",
+          customProperties: {},
+        },
       ],
     }),
   ] satisfies ProvisionRequestTarget[]);
@@ -645,6 +656,85 @@ it("distinguishes a selected-repo account target whose patterns match nothing", 
     createTestAccountProvisionRequestTarget("actions", "account-a", {
       patterns: ["team-*"],
       repos: [],
+    }),
+  ] satisfies ProvisionRequestTarget[]);
+});
+
+it("copies custom properties to selected-repo account targets", async () => {
+  const repoA: RepoReference = { account: "account-a", repo: "repo-a" };
+  const repoB: RepoReference = { account: "account-a", repo: "repo-b" };
+
+  const declarationRegistry = createTokenDeclarationRegistry();
+  declarationRegistry.registerDeclaration(
+    repoA,
+    "token-a",
+    createTestTokenDec({ shared: true }),
+  );
+
+  const [[accountA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "account-a",
+    [],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    {},
+    [[accountA, "selected"]],
+  ]);
+
+  const repoRegistry = createTestRepoRegistry();
+  const appRegistry = createTestAppRegistry(repoRegistry, {
+    app: appA,
+    provisioner: true,
+    installations: [
+      [
+        appAInstallationA,
+        [
+          createTestRepo("account-a", "repo-a", "private"),
+          createTestRepo("account-a", "repo-b", "private", {
+            "Cost-Center": "payments",
+          }),
+        ],
+      ],
+    ],
+  });
+
+  const createProvisionRequest = createProvisionRequestFactory(
+    declarationRegistry,
+    appRegistry,
+    repoRegistry,
+    createTestEnvironmentResolver(),
+  );
+
+  expect(
+    (
+      await createProvisionRequest(
+        repoA,
+        "SECRET_A",
+        createTestSecretDec({
+          token: normalizeTokenReference(repoA, "token-a"),
+          github: { account: { actions: ["repo-*"] } },
+        }),
+      )
+    ).to,
+  ).toStrictEqual([
+    createTestAccountProvisionRequestTarget("actions", "account-a", {
+      patterns: ["repo-*"],
+      repos: [
+        {
+          ref: repoA,
+          id: 2536791224,
+          visibility: "private",
+          customProperties: {},
+        },
+        {
+          ref: repoB,
+          id: 772360969,
+          visibility: "private",
+          customProperties: { "Cost-Center": "payments" },
+        },
+      ],
     }),
   ] satisfies ProvisionRequestTarget[]);
 });

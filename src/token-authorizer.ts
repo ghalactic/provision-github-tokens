@@ -3,6 +3,7 @@ import {
   isWriteAccess,
   maxAccess,
 } from "./access-level.js";
+import { isCustomPropertiesMatch } from "./custom-properties.js";
 import { createGitHubPattern } from "./github-pattern.js";
 import {
   accountOrRepoRefToString,
@@ -15,6 +16,7 @@ import { anyPatternMatches, type Pattern } from "./pattern.js";
 import { isEmptyPermissions, isSufficientPermissions } from "./permissions.js";
 import type { RepoRegistry } from "./repo-registry.js";
 import { type TokenRequest } from "./token-request.js";
+import type { CustomPropertyCriteria } from "./type/custom-properties.js";
 import type {
   PermissionsRule,
   PermissionsRuleResourceCriteria,
@@ -23,8 +25,8 @@ import type { PermissionAccess, Permissions } from "./type/permissions.js";
 import type { ProviderPermissionsConfig } from "./type/provider-config.js";
 import type {
   TokenAuthResourceResultRuleResult,
-  TokenAuthResourceResultWithVisibility,
   TokenAuthResult,
+  TokenAuthSelectedRepoResult,
 } from "./type/token-auth-result.js";
 import type { Visibility } from "./type/visibility.js";
 import { isVisibilityWithin } from "./visibility.js";
@@ -198,15 +200,13 @@ export function createTokenAuthorizer(
     const rules = rulesForConsumer(request.consumer);
     let isSufficient = true;
 
-    const resourceResults: Record<
-      string,
-      TokenAuthResourceResultWithVisibility
-    > = {};
+    const resourceResults: Record<string, TokenAuthSelectedRepoResult> = {};
 
     for (const reqRepo of request.repos) {
       const ref = createRepoRef(request.tokenDec.account, reqRepo);
       const reqResource = repoRefToString(ref);
-      const targetVisibility = repoRegistry.find(ref).visibility;
+      const repo = repoRegistry.find(ref);
+      const targetVisibility = repo.visibility;
       const ruleResults: TokenAuthResourceResultRuleResult[] = [];
       const have: Permissions = {};
       let isResourceSufficient = false;
@@ -216,11 +216,21 @@ export function createTokenAuthorizer(
         let isRelevant = false;
 
         for (let j = 0; j < rule.resources.length; ++j) {
-          const { accounts, repos, visibility } = resourcePatterns[i][j];
+          const {
+            accounts,
+            repos,
+            visibility,
+            customProperties: customPropertyCriteria,
+          } = resourcePatterns[i][j];
           isRelevant =
             anyPatternMatches(accounts, request.tokenDec.account) &&
             anyPatternMatches(repos, reqRepo) &&
-            isVisibilityWithin(targetVisibility, visibility);
+            isVisibilityWithin(targetVisibility, visibility) &&
+            (customPropertyCriteria == null ||
+              isCustomPropertiesMatch(
+                customPropertyCriteria,
+                repo.custom_properties ?? {},
+              ));
 
           if (isRelevant) break;
         }
@@ -254,6 +264,7 @@ export function createTokenAuthorizer(
         have,
         isSufficient: isResourceSufficient,
         visibility: targetVisibility,
+        customProperties: repo.custom_properties ?? {},
       };
     }
 
@@ -344,6 +355,7 @@ export function createTokenAuthorizer(
       accounts,
       repos,
       visibility: criteria.selectedRepos?.visibility ?? "private",
+      customProperties: criteria.selectedRepos?.customProperties,
     };
   }
 
@@ -412,6 +424,7 @@ type ResourceCriteriaPatterns = {
   accounts: Pattern[];
   repos: Pattern[];
   visibility: Visibility;
+  customProperties: CustomPropertyCriteria | undefined;
 };
 
 type PermissionPatterns = {

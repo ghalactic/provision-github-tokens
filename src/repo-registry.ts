@@ -1,9 +1,14 @@
 import { repoRefToString, type RepoReference } from "./github-reference.js";
+import type { CustomProperties } from "./type/custom-properties.js";
 import type { Repo } from "./type/github-api.js";
 import type { Visibility } from "./type/visibility.js";
 import { isVisibility } from "./visibility.js";
 
-export type RegisteredRepo = Repo & { visibility: Visibility };
+export type RegisteredRepo = Omit<Repo, "custom_properties" | "visibility"> & {
+  visibility: Visibility;
+  // eslint-disable-next-line id-match -- GitHub API field
+  custom_properties?: CustomProperties;
+};
 
 export type RepoRegistry = {
   register: (repo: Repo) => void;

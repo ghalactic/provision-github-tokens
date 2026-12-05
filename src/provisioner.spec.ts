@@ -1443,11 +1443,13 @@ it("renders the visibility of provisioned account secrets", async () => {
         ref: { account: "account-a", repo: "repo-b" },
         id: 222,
         visibility: "private",
+        customProperties: {},
       },
       {
         ref: { account: "account-a", repo: "repo-a" },
         id: 111,
         visibility: "private",
+        customProperties: {},
       },
     ],
   };
@@ -1559,11 +1561,13 @@ it("renders the visibility of a failed account secret", async () => {
         ref: { account: "account-a", repo: "repo-a" },
         id: 111,
         visibility: "private",
+        customProperties: {},
       },
       {
         ref: { account: "account-a", repo: "repo-b" },
         id: 222,
         visibility: "private",
+        customProperties: {},
       },
     ],
   };

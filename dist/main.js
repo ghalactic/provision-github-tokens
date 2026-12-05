@@ -60751,10 +60751,17 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
     for (const repoName in typesByRepo) {
       const types = typesByRepo[repoName];
       const ref = repoRefFromName(repoName);
-      const visibility = repoRegistry.find(ref).visibility;
+      const registered = repoRegistry.find(ref);
+      const { visibility, custom_properties: customProperties = {} } = registered;
       for (const type of SECRET_TYPES) {
         if (types[type]) {
-          targets.push({ platform: platform2, type, target: ref, visibility });
+          targets.push({
+            platform: platform2,
+            type,
+            target: ref,
+            visibility,
+            customProperties
+          });
         }
       }
       for (const env of types.environments) {
@@ -60762,7 +60769,8 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
           platform: platform2,
           type: "environment",
           target: createEnvRef(ref.account, ref.repo, env),
-          visibility
+          visibility,
+          customProperties
         });
       }
     }
@@ -60815,7 +60823,8 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
       selectedRepos.push({
         ref,
         id: Number(info2.id),
-        visibility: info2.visibility
+        visibility: info2.visibility,
+        customProperties: info2.custom_properties ?? {}
       });
     }
     return {
@@ -67461,6 +67470,9 @@ var provider_v1_schema_default = {
                         visibility: {
                           $ref: "#/definitions/visibility",
                           default: "private"
+                        },
+                        customProperties: {
+                          $ref: "#/definitions/customPropertyCriteria"
                         }
                       }
                     }
@@ -67662,6 +67674,38 @@ var provider_v1_schema_default = {
       type: "string",
       enum: ["private", "internal", "public"]
     },
+    customPropertyCriteria: {
+      description: "The custom property values to match. Every named property must match, and any listed value satisfies that property.",
+      type: "object",
+      minProperties: 1,
+      propertyNames: {
+        description: "A custom property name.",
+        type: "string",
+        minLength: 1,
+        maxLength: 75,
+        pattern: "^[A-Za-z0-9_$#-]+$",
+        errorMessage: "must only contain alphanumeric characters, underscores, dollar signs, hash signs, or hyphens, and can't be longer than 75 characters"
+      },
+      additionalProperties: {
+        description: "A custom property value, or a non-empty list of values.",
+        oneOf: [
+          { type: "string", minLength: 1 },
+          { type: "boolean" },
+          {
+            type: "array",
+            minItems: 1,
+            uniqueItems: true,
+            items: {
+              description: "A custom property value.",
+              oneOf: [
+                { type: "string", minLength: 1 },
+                { type: "boolean" }
+              ]
+            }
+          }
+        ]
+      }
+    },
     provisionGithubAccountTarget: {
       description: "Which types of secrets to allow provisioning to in a GitHub account.",
       type: "object",
@@ -67682,6 +67726,9 @@ var provider_v1_schema_default = {
         visibility: {
           $ref: "#/definitions/visibility",
           default: "private"
+        },
+        customProperties: {
+          $ref: "#/definitions/customPropertyCriteria"
         },
         types: {
           $ref: "#/definitions/provisionGithubRepoSecretTypes"
@@ -68265,7 +68312,8 @@ function normalizeProviderConfig(definingRepo, config) {
         allRepos: criteria.allRepos,
         selectedRepos: criteria.selectedRepos ? {
           repos: criteria.selectedRepos.repos,
-          visibility: criteria.selectedRepos.visibility
+          visibility: criteria.selectedRepos.visibility,
+          customProperties: criteria.selectedRepos.customProperties
         } : void 0
       });
     }
@@ -121501,6 +121549,35 @@ function issuerWorkKey({
   });
 }
 
+// src/custom-properties.ts
+function isCustomPropertiesMatch(criteria, properties) {
+  for (const name in criteria) {
+    const propertyValue = findCustomPropertyValue(properties, name);
+    if (propertyValue == null) return false;
+    const criterion = criteria[name];
+    const values = Array.isArray(criterion) ? criterion : [criterion];
+    if (!anyCustomPropertyValueMatches(propertyValue, values)) return false;
+  }
+  return true;
+}
+function findCustomPropertyValue(properties, name) {
+  const folded = name.toLowerCase();
+  for (const propertyName in properties) {
+    if (propertyName.toLowerCase() === folded) return properties[propertyName];
+  }
+  return void 0;
+}
+function anyCustomPropertyValueMatches(propertyValue, values) {
+  const candidates2 = Array.isArray(propertyValue) ? propertyValue : [propertyValue];
+  for (const candidate of candidates2) {
+    const folded = candidate.toLowerCase();
+    for (const value of values) {
+      if (folded === String(value).toLowerCase()) return true;
+    }
+  }
+  return false;
+}
+
 // src/visibility.ts
 function isVisibility(value) {
   return value === "private" || value === "internal" || value === "public";
@@ -121634,7 +121711,8 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
     const targetPatterns2 = {
       accounts: [],
       repos: [],
-      selfRepoEnvs: []
+      selfRepoEnvs: [],
+      selfRepoCustomProperties: void 0
     };
     const requesterPatterns2 = [];
     for (const name of rule.secrets) namePatterns2.push(createNamePattern(name));
@@ -121652,12 +121730,14 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
         repo,
         createGitHubPattern(repo),
         envPatterns,
-        rule.to.github.repos[repo].visibility
+        rule.to.github.repos[repo].visibility,
+        rule.to.github.repos[repo].customProperties
       ]);
     }
     for (const env of Object.keys(rule.to.github.repo.types.environments)) {
       targetPatterns2.selfRepoEnvs.push([env, createNamePattern(env)]);
     }
+    targetPatterns2.selfRepoCustomProperties = rule.to.github.repo.customProperties;
     for (const requester of rule.requesters) {
       requesterPatterns2.push(createGitHubPattern(requester));
     }
@@ -121683,9 +121763,21 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
     const targetName = repoRefToString(target.target);
     let ruleHave;
     for (let j2 = 0; j2 < targetPatterns[index].repos.length; ++j2) {
-      const [repo, repoPattern, envPatterns, repoVisibility] = targetPatterns[index].repos[j2];
+      const [
+        repo,
+        repoPattern,
+        envPatterns,
+        repoVisibility,
+        customPropertyCriteria
+      ] = targetPatterns[index].repos[j2];
       if (!repoPattern.test(targetName)) continue;
       if (!isVisibilityWithin(target.visibility, repoVisibility)) continue;
+      if (customPropertyCriteria != null && !isCustomPropertiesMatch(
+        customPropertyCriteria,
+        target.customProperties
+      )) {
+        continue;
+      }
       const repoPatternHave = isEnvironmentProvisionRequestTarget(target) ? applyEnvPatterns(
         target.target.environment,
         rule.to.github.repos[repo].types.environments,
@@ -121694,7 +121786,11 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
       if (repoPatternHave) ruleHave = repoPatternHave;
       if (ruleHave === "deny") break;
     }
-    if (isSelfRepo && isVisibilityWithin(target.visibility, rule.to.github.repo.visibility)) {
+    const selfRepoCustomProperties = targetPatterns[index].selfRepoCustomProperties;
+    if (isSelfRepo && isVisibilityWithin(target.visibility, rule.to.github.repo.visibility) && (selfRepoCustomProperties == null || isCustomPropertiesMatch(
+      selfRepoCustomProperties,
+      target.customProperties
+    ))) {
       const selfHave = isEnvironmentProvisionRequestTarget(target) ? applyEnvPatterns(
         target.target.environment,
         rule.to.github.repo.types.environments,
@@ -121734,12 +121830,17 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
     const requester = repoRefToString(request2.requester);
     const results2 = {};
     let isAllowed = true;
-    for (const { ref, visibility: repoVisibility } of visibility.repos) {
+    for (const {
+      ref,
+      visibility: repoVisibility,
+      customProperties: repoCustomProperties
+    } of visibility.repos) {
       const repoTarget = {
         platform: "github",
         type: target.type,
         target: ref,
-        visibility: repoVisibility
+        visibility: repoVisibility,
+        customProperties: repoCustomProperties
       };
       const isSelfRepo = request2.requester.account === ref.account && request2.requester.repo === ref.repo;
       const ruleResults = [];
@@ -121762,7 +121863,8 @@ function createProvisionAuthorizer(createTokenRequest, tokenAuthorizer, config) 
         rules: ruleResults,
         have,
         isAllowed: repoAllowed,
-        visibility: repoVisibility
+        visibility: repoVisibility,
+        customProperties: repoCustomProperties
       };
     }
     const isMatched = visibility.repos.length > 0;
@@ -123997,7 +124099,8 @@ function createTokenAuthorizer(repoRegistry, config) {
     for (const reqRepo of request2.repos) {
       const ref = createRepoRef(request2.tokenDec.account, reqRepo);
       const reqResource = repoRefToString(ref);
-      const targetVisibility = repoRegistry.find(ref).visibility;
+      const repo = repoRegistry.find(ref);
+      const targetVisibility = repo.visibility;
       const ruleResults = [];
       const have = {};
       let isResourceSufficient = false;
@@ -124005,8 +124108,16 @@ function createTokenAuthorizer(repoRegistry, config) {
         const rule = config.rules[i2];
         let isRelevant = false;
         for (let j2 = 0; j2 < rule.resources.length; ++j2) {
-          const { accounts, repos, visibility } = resourcePatterns[i2][j2];
-          isRelevant = anyPatternMatches(accounts, request2.tokenDec.account) && anyPatternMatches(repos, reqRepo) && isVisibilityWithin(targetVisibility, visibility);
+          const {
+            accounts,
+            repos,
+            visibility,
+            customProperties: customPropertyCriteria
+          } = resourcePatterns[i2][j2];
+          isRelevant = anyPatternMatches(accounts, request2.tokenDec.account) && anyPatternMatches(repos, reqRepo) && isVisibilityWithin(targetVisibility, visibility) && (customPropertyCriteria == null || isCustomPropertiesMatch(
+            customPropertyCriteria,
+            repo.custom_properties ?? {}
+          ));
           if (isRelevant) break;
         }
         if (!isRelevant) continue;
@@ -124031,7 +124142,8 @@ function createTokenAuthorizer(repoRegistry, config) {
         rules: ruleResults,
         have,
         isSufficient: isResourceSufficient,
-        visibility: targetVisibility
+        visibility: targetVisibility,
+        customProperties: repo.custom_properties ?? {}
       };
     }
     const maxWant = maxAccess(request2.tokenDec.permissions);
@@ -124095,7 +124207,8 @@ function createTokenAuthorizer(repoRegistry, config) {
     return {
       accounts,
       repos,
-      visibility: criteria.selectedRepos?.visibility ?? "private"
+      visibility: criteria.selectedRepos?.visibility ?? "private",
+      customProperties: criteria.selectedRepos?.customProperties
     };
   }
   function rulesForConsumer(consumer) {

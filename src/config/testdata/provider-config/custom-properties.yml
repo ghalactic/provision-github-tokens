@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://ghalactic.github.io/provision-github-tokens/schema/provider.v1.schema.json
+$schema: https://ghalactic.github.io/provision-github-tokens/schema/provider.v1.schema.json
+
+permissions:
+  rules:
+    - resources:
+        - accounts: ["account-a"]
+          selectedRepos:
+            repos: ["repo-*"]
+            visibility: internal
+            customProperties:
+              cost-center: payments
+              service-tier: [gold, silver]
+              soc2-scoped: false
+      consumers: ["*"]
+      permissions:
+        contents: read
+
+provision:
+  rules:
+    secrets:
+      - secrets: ["DEPLOY_TOKEN"]
+        requesters: ["*/*"]
+        to:
+          github:
+            account:
+              types: {}
+            accounts: {}
+            repo:
+              customProperties:
+                cost-center: payments
+                soc2-scoped: true
+              types:
+                environments: {}
+            repos:
+              "account-a/*":
+                visibility: private
+                customProperties:
+                  data-classification: [restricted]
+                  service-tier: gold
+                  soc2-scoped: false
+                types:
+                  actions: allow

@@ -16,6 +16,7 @@ import type { Pattern } from "./pattern.js";
 import type { RepoRegistry } from "./repo-registry.js";
 import type { TokenDeclarationRegistry } from "./token-declaration-registry.js";
 import type { TokenDeclaration } from "./token-declaration.js";
+import type { CustomProperties } from "./type/custom-properties.js";
 import type {
   SecretDeclaration,
   SecretDeclarationGitHubAccountSecretTypes,
@@ -44,6 +45,7 @@ export type AccountSecretSelectedRepo = {
   ref: RepoReference;
   id: number;
   visibility: Visibility;
+  customProperties: CustomProperties;
 };
 
 export type AccountSecretSelectedRepos = {
@@ -68,6 +70,7 @@ export type GitHubRepoProvisionRequestTarget = {
   type: "actions" | "agents" | "codespaces" | "dependabot";
   target: RepoReference;
   visibility: Visibility;
+  customProperties: CustomProperties;
 };
 
 export type GitHubEnvironmentProvisionRequestTarget = {
@@ -75,6 +78,7 @@ export type GitHubEnvironmentProvisionRequestTarget = {
   type: "environment";
   target: EnvironmentReference;
   visibility: Visibility;
+  customProperties: CustomProperties;
 };
 
 export function isRepoProvisionRequestTarget(
@@ -207,11 +211,19 @@ export function createProvisionRequestFactory(
     for (const repoName in typesByRepo) {
       const types = typesByRepo[repoName];
       const ref = repoRefFromName(repoName);
-      const visibility = repoRegistry.find(ref).visibility;
+      const registered = repoRegistry.find(ref);
+      const { visibility, custom_properties: customProperties = {} } =
+        registered;
 
       for (const type of SECRET_TYPES) {
         if (types[type]) {
-          targets.push({ platform, type, target: ref, visibility });
+          targets.push({
+            platform,
+            type,
+            target: ref,
+            visibility,
+            customProperties,
+          });
         }
       }
 
@@ -221,6 +233,7 @@ export function createProvisionRequestFactory(
           type: "environment",
           target: createEnvRef(ref.account, ref.repo, env),
           visibility,
+          customProperties,
         });
       }
     }
@@ -300,6 +313,7 @@ export function createProvisionRequestFactory(
         ref,
         id: Number(info.id),
         visibility: info.visibility,
+        customProperties: info.custom_properties ?? {},
       });
     }
 
