@@ -1,3 +1,4 @@
+import { isCustomPropertiesMatch } from "./custom-properties.js";
 import { createGitHubPattern } from "./github-pattern.js";
 import {
   accountOrRepoRefToString,
@@ -17,6 +18,7 @@ import {
 } from "./provision-request.js";
 import type { TokenAuthorizer } from "./token-authorizer.js";
 import type { TokenRequestFactory } from "./token-request.js";
+import type { CustomPropertyCriteria } from "./type/custom-properties.js";
 import type { ProviderProvisionConfig } from "./type/provider-config.js";
 import type {
   ProvisionAuthResult,
@@ -215,6 +217,7 @@ export function createProvisionAuthorizer(
       accounts: [],
       repos: [],
       selfRepoEnvs: [],
+      selfRepoCustomProperties: undefined,
     };
     const requesterPatterns: Pattern[] = [];
 
@@ -237,12 +240,16 @@ export function createProvisionAuthorizer(
         createGitHubPattern(repo),
         envPatterns,
         rule.to.github.repos[repo].visibility,
+        rule.to.github.repos[repo].customProperties,
       ]);
     }
 
     for (const env of Object.keys(rule.to.github.repo.types.environments)) {
       targetPatterns.selfRepoEnvs.push([env, createNamePattern(env)]);
     }
+
+    targetPatterns.selfRepoCustomProperties =
+      rule.to.github.repo.customProperties;
 
     for (const requester of rule.requesters) {
       requesterPatterns.push(createGitHubPattern(requester));
@@ -284,11 +291,25 @@ export function createProvisionAuthorizer(
     let ruleHave: "allow" | "deny" | undefined;
 
     for (let j = 0; j < targetPatterns[index].repos.length; ++j) {
-      const [repo, repoPattern, envPatterns, repoVisibility] =
-        targetPatterns[index].repos[j];
+      const [
+        repo,
+        repoPattern,
+        envPatterns,
+        repoVisibility,
+        customPropertyCriteria,
+      ] = targetPatterns[index].repos[j];
 
       if (!repoPattern.test(targetName)) continue;
       if (!isVisibilityWithin(target.visibility, repoVisibility)) continue;
+      if (
+        customPropertyCriteria != null &&
+        !isCustomPropertiesMatch(
+          customPropertyCriteria,
+          target.customProperties,
+        )
+      ) {
+        continue;
+      }
 
       const repoPatternHave = isEnvironmentProvisionRequestTarget(target)
         ? applyEnvPatterns(
@@ -303,9 +324,17 @@ export function createProvisionAuthorizer(
       if (ruleHave === "deny") break;
     }
 
+    const selfRepoCustomProperties =
+      targetPatterns[index].selfRepoCustomProperties;
+
     if (
       isSelfRepo &&
-      isVisibilityWithin(target.visibility, rule.to.github.repo.visibility)
+      isVisibilityWithin(target.visibility, rule.to.github.repo.visibility) &&
+      (selfRepoCustomProperties == null ||
+        isCustomPropertiesMatch(
+          selfRepoCustomProperties,
+          target.customProperties,
+        ))
     ) {
       const selfHave = isEnvironmentProvisionRequestTarget(target)
         ? applyEnvPatterns(
@@ -372,12 +401,17 @@ export function createProvisionAuthorizer(
     const results: Record<string, ProvisionAuthSelectedRepoResult> = {};
     let isAllowed = true;
 
-    for (const { ref, visibility: repoVisibility } of visibility.repos) {
+    for (const {
+      ref,
+      visibility: repoVisibility,
+      customProperties: repoCustomProperties,
+    } of visibility.repos) {
       const repoTarget: GitHubRepoProvisionRequestTarget = {
         platform: "github",
         type: target.type,
         target: ref,
         visibility: repoVisibility,
+        customProperties: repoCustomProperties,
       };
       const isSelfRepo =
         request.requester.account === ref.account &&
@@ -408,6 +442,7 @@ export function createProvisionAuthorizer(
         have,
         isAllowed: repoAllowed,
         visibility: repoVisibility,
+        customProperties: repoCustomProperties,
       };
     }
 
@@ -446,8 +481,10 @@ type TargetCriteriaPatterns = {
     pattern: Pattern,
     [env: string, pattern: Pattern][],
     visibility: Visibility,
+    customProperties: CustomPropertyCriteria | undefined,
   ][];
   selfRepoEnvs: [env: string, pattern: Pattern][];
+  selfRepoCustomProperties: CustomPropertyCriteria | undefined;
 };
 
 type AccountSecretVisibilityCategory =

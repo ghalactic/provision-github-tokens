@@ -8,8 +8,12 @@ import { createTestEnvironmentResolver } from "../test/environment-resolver.js";
 import {
   createTestApps,
   createTestInstallationAccounts,
+  createTestRepo,
 } from "../test/github-api.js";
-import { createTestRepoProvisionRequestTarget } from "../test/provision-request.js";
+import {
+  createTestEnvironmentProvisionRequestTarget,
+  createTestRepoProvisionRequestTarget,
+} from "../test/provision-request.js";
 import { createTestRepoRegistry } from "../test/repo-registry.js";
 import { type RepoReference } from "./github-reference.js";
 import {
@@ -474,6 +478,94 @@ it("allows self-repo targets to override pattern-matched repo targets", async ()
       "account-a",
       "repo-b",
       "private",
+    ),
+  ] satisfies ProvisionRequestTarget[]);
+});
+
+it("copies custom properties to repo and environment targets", async () => {
+  const repoA: RepoReference = { account: "account-a", repo: "repo-a" };
+  const repoB: RepoReference = { account: "account-a", repo: "repo-b" };
+
+  const declarationRegistry = createTokenDeclarationRegistry();
+  const environmentResolver = createTestEnvironmentResolver();
+  declarationRegistry.registerDeclaration(
+    repoA,
+    "token-a",
+    createTestTokenDec({ shared: true }),
+  );
+  environmentResolver.registerEnvironments(repoB, ["env-a"]);
+
+  const [[accountA]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "account-a",
+    [],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    {},
+    [[accountA, "selected"]],
+  ]);
+
+  const repoRegistry = createTestRepoRegistry();
+  const appRegistry = createTestAppRegistry(repoRegistry, {
+    app: appA,
+    provisioner: true,
+    installations: [
+      [
+        appAInstallationA,
+        [
+          createTestRepo("account-a", "repo-a", "private"),
+          createTestRepo("account-a", "repo-b", "private", {
+            "Cost-Center": "payments",
+            "service-tier": ["gold", "silver"],
+          }),
+        ],
+      ],
+    ],
+  });
+
+  const createProvisionRequest = createProvisionRequestFactory(
+    declarationRegistry,
+    appRegistry,
+    repoRegistry,
+    environmentResolver,
+  );
+
+  const customProperties = {
+    "Cost-Center": "payments",
+    "service-tier": ["gold", "silver"],
+  };
+
+  expect(
+    (
+      await createProvisionRequest(
+        repoA,
+        "SECRET_A",
+        createTestSecretDec({
+          token: normalizeTokenReference(repoA, "token-a"),
+          github: {
+            repos: {
+              "account-a/repo-b": { actions: true, environments: ["env-a"] },
+            },
+          },
+        }),
+      )
+    ).to,
+  ).toStrictEqual([
+    createTestRepoProvisionRequestTarget(
+      "actions",
+      "account-a",
+      "repo-b",
+      "private",
+      customProperties,
+    ),
+    createTestEnvironmentProvisionRequestTarget(
+      "account-a",
+      "repo-b",
+      "env-a",
+      "private",
+      customProperties,
     ),
   ] satisfies ProvisionRequestTarget[]);
 });

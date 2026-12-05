@@ -1,4 +1,5 @@
 import type { TokenRequest } from "../token-request.js";
+import type { CustomProperties } from "./custom-properties.js";
 import type { PermissionsRule } from "./permissions-rule.js";
 import type { PermissionAccess, Permissions } from "./permissions.js";
 import type { Visibility } from "./visibility.js";
@@ -18,7 +19,7 @@ export type TokenAuthResultNoRepos = TokenAuthResultCommon &
 
 export type TokenAuthResultSelectedRepos = TokenAuthResultCommon & {
   type: "SELECTED_REPOS";
-  results: Record<string, TokenAuthResourceResultWithVisibility>;
+  results: Record<string, TokenAuthSelectedRepoResult>;
   isMatched: boolean;
 };
 
@@ -28,8 +29,9 @@ export type TokenAuthResourceResult = {
   isSufficient: boolean;
 };
 
-export type TokenAuthResourceResultWithVisibility = TokenAuthResourceResult & {
+export type TokenAuthSelectedRepoResult = TokenAuthResourceResult & {
   visibility: Visibility;
+  customProperties: CustomProperties;
 };
 
 export type TokenAuthResourceResultRuleResult = {

@@ -1,3 +1,4 @@
+import type { CustomPropertyCriteria } from "./custom-properties.js";
 import type { Permissions } from "./permissions.js";
 import type { Visibility } from "./visibility.js";
 
@@ -18,4 +19,5 @@ export type PermissionsRuleResourceCriteria = {
 export type PermissionsRuleSelectedReposCriteria = {
   repos: string[];
   visibility: Visibility;
+  customProperties?: CustomPropertyCriteria;
 };

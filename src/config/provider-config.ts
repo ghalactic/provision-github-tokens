@@ -99,6 +99,7 @@ function normalizeProviderConfig(
           ? {
               repos: criteria.selectedRepos.repos,
               visibility: criteria.selectedRepos.visibility,
+              customProperties: criteria.selectedRepos.customProperties,
             }
           : undefined,
       });

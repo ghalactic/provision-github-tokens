@@ -17,12 +17,12 @@ import type { PermissionsRule } from "../type/permissions-rule.js";
 import type { Permissions } from "../type/permissions.js";
 import type {
   TokenAuthResourceResultRuleResult,
-  TokenAuthResourceResultWithVisibility,
   TokenAuthResult,
   TokenAuthResultAllRepos,
   TokenAuthResultExplainer,
   TokenAuthResultNoRepos,
   TokenAuthResultSelectedRepos,
+  TokenAuthSelectedRepoResult,
 } from "../type/token-auth-result.js";
 import { ACCESS_LEVEL_LABELS } from "./access-level.js";
 
@@ -192,7 +192,7 @@ export function createMarkdownTokenAuthExplainer(): TokenAuthResultExplainer<
   function explainResourceRepo(
     resource: string,
     want: Permissions,
-    { isSufficient, visibility, rules }: TokenAuthResourceResultWithVisibility,
+    { isSufficient, visibility, rules }: TokenAuthSelectedRepoResult,
   ): ListItem["children"] {
     return explainBasedOnRules(
       isSufficient,

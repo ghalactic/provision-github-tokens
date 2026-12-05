@@ -1,3 +1,4 @@
+import type { CustomPropertyCriteria } from "./custom-properties.js";
 import type { Visibility } from "./visibility.js";
 
 export type ProvisionSecretsRule = {
@@ -20,6 +21,7 @@ export type ProviderConfigGitHubAccountTarget = {
 
 export type ProviderConfigGitHubRepoTarget = {
   visibility: Visibility;
+  customProperties?: CustomPropertyCriteria;
   types: ProviderConfigGitHubRepoSecretTypes;
 };
 
