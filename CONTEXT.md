@@ -36,6 +36,10 @@ requests must name one.
 
 ### Configuration
 
+**Config issue**: A problem with a requester's configuration reported to the
+requester: invalid YAML, failed validation, or an unresolved literal pattern.
+_Avoid_: config error
+
 **Provider config**: The YAML file in the provider repo that sets permission
 rules and provision rules.
 
@@ -174,7 +178,15 @@ optionally, a repository name pattern, matched against `<account>` or
 `<account>/<repo>`. The `./repo` and `.` forms are normalized to the defining
 repo.
 
+**Literal pattern**: A name pattern or GitHub pattern containing no `*`.
+
 **Name pattern**: A glob with `*` matching any single path segment, used for
 permission names, accounts, repos, secret names, and environments.
 
 **Repo reference**: A reference written `<account>/<repo>` naming a repository.
+
+**Unresolved literal pattern**: An unresolved pattern that is literal. It is a
+config issue for the declaration that used it; an environment is an exception
+when it matched nothing across the repos addressed by its repo-pattern entry.
+
+**Unresolved pattern**: A pattern that resolved to no candidate.
