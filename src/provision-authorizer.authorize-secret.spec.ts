@@ -11,7 +11,9 @@ import {
 } from "../test/provision-request.js";
 import { createTestTokenAuthorizer } from "../test/token-authorizer.js";
 import { createTestTokenRequestFactory } from "../test/token-request.js";
+import { createGitHubPattern } from "./github-pattern.js";
 import { toMarkdown } from "./markdown.js";
+import { createNamePattern } from "./name-pattern.js";
 import { createMarkdownProvisionAuthExplainer } from "./provision-auth-explainer/markdown.js";
 import { createTextProvisionAuthExplainer } from "./provision-auth-explainer/text.js";
 import { createProvisionAuthorizer } from "./provision-authorizer.js";
@@ -1219,5 +1221,118 @@ it("doesn't allow secrets when the account matches but the secret type isn't all
   `);
   await expect(toMarkdown(toMdast(resultA))).toMatchFileSnapshot(
     join(fixturesPath, "denied-secret-type-not-allowed/a.md"),
+  );
+});
+
+it("renders unresolved patterns in the explainers", async () => {
+  const createTokenRequest = createTestTokenRequestFactory();
+  const tokenAuthorizer = createTestTokenAuthorizer({ metadata: "read" });
+  const authorizer = createProvisionAuthorizer(
+    createTokenRequest,
+    tokenAuthorizer,
+    {
+      rules: {
+        secrets: [
+          {
+            secrets: ["SECRET_A"],
+            requesters: ["account-x/repo-x"],
+            to: {
+              github: {
+                account: { types: {} },
+                accounts: {
+                  "account-a": {
+                    types: {
+                      actions: {
+                        allRepos: "allow",
+                        privateRepos: "allow",
+                        selectedRepos: "allow",
+                        noRepos: "allow",
+                      },
+                    },
+                  },
+                },
+                repo: { visibility: "private", types: { environments: {} } },
+                repos: {},
+              },
+            },
+          },
+        ],
+      },
+    },
+  );
+
+  const result = authorizer.authorizeSecret(
+    createTestProvisionRequest({
+      requester: { account: "account-x", repo: "repo-x" },
+      secretDec: createTestSecretDec({ token: "account-y/repo-y.token-y" }),
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+        {
+          scope: "account",
+          pattern: createNamePattern("missing-*"),
+          isConfigIssue: false,
+        },
+        {
+          scope: "selectedRepo",
+          account: "account-a",
+          pattern: createNamePattern("team-*"),
+          secretTypes: ["actions", "codespaces"],
+          isConfigIssue: false,
+        },
+        {
+          scope: "selectedRepo",
+          account: "account-a",
+          pattern: createNamePattern("solo"),
+          secretTypes: ["actions"],
+          isConfigIssue: true,
+        },
+        {
+          scope: "selectedRepo",
+          account: "account-a",
+          pattern: createNamePattern("many"),
+          secretTypes: ["actions", "codespaces", "dependabot"],
+          isConfigIssue: true,
+        },
+        {
+          scope: "environment",
+          repo: { account: "account-a", repo: "repo-b" },
+          pattern: createNamePattern("staging-*"),
+          isConfigIssue: false,
+        },
+        {
+          scope: "tokenRepo",
+          token: "account-y/repo-y.token-y",
+          account: "account-y",
+          pattern: createNamePattern("api"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+  );
+
+  const toText = createTextProvisionAuthExplainer();
+  const toMdast = createMarkdownProvisionAuthExplainer();
+
+  expect(toText(result)).toMatchInlineSnapshot(`
+    "✅ Repo account-x/repo-x was allowed to provision secret SECRET_A:
+      ✅ Can use token declaration account-y/repo-y.token-y
+      ✅ Can provision token to GitHub Actions secret in account account-a:
+        ✅ Account account-a was allowed access to token #1
+        ✅ Can provision to private repos based on 1 rule:
+          ✅ Allowed by rule #1
+      ❌ Unresolved repo pattern account-a/missing didn't resolve to any repository reachable by a provisioner
+      ➖ Unresolved account pattern missing-* didn't resolve to any account reachable by a provisioner
+      ➖ Unresolved selected-repo pattern team-* for account account-a (GitHub Actions and GitHub Codespaces) didn't resolve to any repository reachable by a provisioner
+      ❌ Unresolved selected-repo pattern solo for account account-a (GitHub Actions) didn't resolve to any repository reachable by a provisioner
+      ❌ Unresolved selected-repo pattern many for account account-a (GitHub Actions, GitHub Codespaces and Dependabot) didn't resolve to any repository reachable by a provisioner
+      ➖ Unresolved environment pattern staging-* didn't resolve to any environment in account-a/repo-b
+      ❌ Unresolved token declaration account-y/repo-y.token-y repo pattern api didn't resolve to any repository reachable by an issuer"
+  `);
+  await expect(toMarkdown(toMdast(result))).toMatchFileSnapshot(
+    join(fixturesPath, "unresolved-patterns/a.md"),
   );
 });

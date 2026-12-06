@@ -60683,39 +60683,70 @@ function isEnvironmentProvisionRequestTarget(target) {
   return isEnvRef(target.target);
 }
 function createProvisionRequestFactory(declarationRegistry, appRegistry, repoRegistry, environmentResolver) {
+  const tokenRepoRecords = /* @__PURE__ */ new Map();
   return async (requester, name, secretDec) => {
     const [tokenDec, tokenDecIsRegistered] = declarationRegistry.findDeclarationForRequester(
       requester,
       secretDec.token
     );
+    const accountRecords = [];
+    const repoRecords = [];
+    const selectedRecords = /* @__PURE__ */ new Map();
+    const environmentRecords = /* @__PURE__ */ new Map();
     const typesByAccount = {};
     for (const accountPattern in secretDec.github.accounts) {
-      const accounts = appRegistry.resolveProvisionerAccounts([
-        createNamePattern(accountPattern)
-      ]);
+      const pattern = createNamePattern(accountPattern);
+      const accounts = appRegistry.resolveProvisionerAccounts([pattern]);
       const patternTypes = secretDec.github.accounts[accountPattern];
+      if (accounts.length < 1) {
+        if (declaresAccountTargets(patternTypes)) {
+          accountRecords.push({
+            scope: "account",
+            pattern,
+            isConfigIssue: pattern.isLiteral
+          });
+        }
+        continue;
+      }
       for (const account of accounts) {
         combineAccountTypes(typesByAccount[account] ??= {}, patternTypes);
+        recordSelectedMisses(account, patternTypes);
       }
     }
     overrideAccountTypes(
       typesByAccount[requester.account] ??= {},
       secretDec.github.account
     );
+    recordSelectedMisses(requester.account, secretDec.github.account);
     const typesByRepo = {};
     for (const repoPattern in secretDec.github.repos) {
-      const repos = appRegistry.resolveProvisionerRepos([createGitHubPattern(repoPattern)]).map(repoRefFromName);
+      const pattern = createGitHubPattern(repoPattern);
+      const repos = appRegistry.resolveProvisionerRepos([pattern]).map(repoRefFromName);
       const patternTypes = secretDec.github.repos[repoPattern];
+      if (repos.length < 1) {
+        if (declaresRepoTargets(patternTypes)) {
+          repoRecords.push({
+            scope: "repo",
+            pattern,
+            isConfigIssue: pattern.isLiteral
+          });
+        }
+        continue;
+      }
+      const envPatterns = [];
+      for (const environment of patternTypes.environments) {
+        envPatterns.push(createNamePattern(environment));
+      }
+      const envMatched = [];
+      for (let i2 = 0; i2 < envPatterns.length; ++i2) envMatched.push(false);
+      const envMisses = [];
       for (const repo of repos) {
         const repoName = repoRefToString(repo);
         let types = typesByRepo[repoName];
         const isFirstRepo = !types;
         typesByRepo[repoName] = types ??= { environments: [] };
         combineRepoTypes(types, patternTypes);
-        const envs = patternTypes.environments.length > 0 ? await environmentResolver.resolveEnvironments(
-          repo,
-          patternTypes.environments.map(createNamePattern)
-        ) : [];
+        const envs = envPatterns.length > 0 ? await environmentResolver.resolveEnvironments(repo, envPatterns) : [];
         if (isFirstRepo) {
           types.environments = envs;
         } else {
@@ -60723,6 +60754,23 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
             (env) => envs.includes(env)
           );
         }
+        for (let i2 = 0; i2 < envPatterns.length; ++i2) {
+          const matches = await environmentResolver.resolveEnvironments(repo, [
+            envPatterns[i2]
+          ]);
+          if (matches.length > 0) {
+            envMatched[i2] = true;
+          } else {
+            envMisses.push({ repo, index: i2 });
+          }
+        }
+      }
+      for (const { repo, index } of envMisses) {
+        addEnvironmentRecord(
+          repo,
+          envPatterns[index],
+          envPatterns[index].isLiteral && !envMatched[index]
+        );
       }
     }
     const selfRepoTypes = typesByRepo[repoRefToString(requester)] ??= {
@@ -60730,13 +60778,26 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
     };
     overrideRepoTypes(selfRepoTypes, secretDec.github.repo);
     if (secretDec.github.repo.environments.length > 0) {
+      const envPatterns = [];
+      for (const environment of secretDec.github.repo.environments) {
+        envPatterns.push(createNamePattern(environment));
+      }
       const envs = await environmentResolver.resolveEnvironments(
         requester,
-        secretDec.github.repo.environments.map(createNamePattern)
+        envPatterns
       );
       selfRepoTypes.environments.push(
         ...envs.filter((env) => !selfRepoTypes.environments.includes(env))
       );
+      for (const pattern of envPatterns) {
+        const matches = await environmentResolver.resolveEnvironments(
+          requester,
+          [pattern]
+        );
+        if (matches.length < 1) {
+          addEnvironmentRecord(requester, pattern, pattern.isLiteral);
+        }
+      }
     }
     const platform2 = "github";
     const targets = [];
@@ -60774,15 +60835,151 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
         });
       }
     }
+    const unresolvedPatterns = [
+      ...accountRecords,
+      ...repoRecords
+    ];
+    for (const record of selectedRecords.values()) {
+      unresolvedPatterns.push(record);
+    }
+    for (const record of environmentRecords.values()) {
+      unresolvedPatterns.push(record);
+    }
+    if (tokenDec != null) {
+      unresolvedPatterns.push(
+        ...tokenRepoUnresolvedPatterns(tokenDec, secretDec.token)
+      );
+    }
     return {
       requester,
       name,
       secretDec,
       tokenDec,
       tokenDecIsRegistered,
-      to: targets
+      to: targets,
+      unresolvedPatterns
     };
+    function addEnvironmentRecord(repo, pattern, isConfigIssue) {
+      const key = `${repoRefToString(repo)}\0${pattern.toString()}`;
+      const existing = environmentRecords.get(key);
+      if (existing) {
+        existing.isConfigIssue ||= isConfigIssue;
+        return;
+      }
+      environmentRecords.set(key, {
+        scope: "environment",
+        repo,
+        pattern,
+        isConfigIssue
+      });
+    }
+    function recordSelectedMisses(account, types) {
+      for (const type of SECRET_TYPES) {
+        const setting = types[type];
+        if (setting == null || setting === false) continue;
+        if (setting === "all" || setting === "private") continue;
+        for (const repoPattern of setting) {
+          const githubPattern = createGitHubPattern(
+            `${account}/${repoPattern}`
+          );
+          const matched = appRegistry.resolveProvisionerRepos([githubPattern]);
+          if (matched.length < 1) {
+            addSelectedRecord(account, createNamePattern(repoPattern), type);
+          }
+        }
+      }
+    }
+    function addSelectedRecord(account, pattern, type) {
+      const key = `${account}\0${pattern.toString()}`;
+      const existing = selectedRecords.get(key);
+      if (existing) {
+        if (existing.secretTypes.includes(type)) return;
+        const types = [];
+        for (const candidate of SECRET_TYPES) {
+          if (candidate === type || existing.secretTypes.includes(candidate)) {
+            types.push(candidate);
+          }
+        }
+        existing.secretTypes = types;
+        return;
+      }
+      selectedRecords.set(key, {
+        scope: "selectedRepo",
+        account,
+        pattern,
+        secretTypes: [type],
+        isConfigIssue: pattern.isLiteral
+      });
+    }
+    function createAccountTarget(platform3, type, account, setting) {
+      if (setting === "all" || setting === "private") {
+        return { platform: platform3, type, target: { account }, visibility: setting };
+      }
+      const githubPatterns = [];
+      for (const repoPattern of setting) {
+        githubPatterns.push(createGitHubPattern(`${account}/${repoPattern}`));
+      }
+      const repos = appRegistry.resolveProvisionerRepos(githubPatterns);
+      const selectedRepos = [];
+      for (const repo of repos) {
+        const ref = repoRefFromName(repo);
+        const info2 = repoRegistry.find(ref);
+        selectedRepos.push({
+          ref,
+          id: Number(info2.id),
+          visibility: info2.visibility,
+          customProperties: info2.custom_properties ?? {}
+        });
+      }
+      return {
+        platform: platform3,
+        type,
+        target: { account },
+        visibility: { patterns: [...setting], repos: selectedRepos }
+      };
+    }
   };
+  function tokenRepoUnresolvedPatterns(tokenDec, tokenRef) {
+    const cached = tokenRepoRecords.get(tokenRef);
+    if (cached) return cached;
+    const records = [];
+    const seen = /* @__PURE__ */ new Set();
+    if (tokenDec.repos !== "all") {
+      for (const repoPattern of tokenDec.repos) {
+        if (seen.has(repoPattern)) continue;
+        seen.add(repoPattern);
+        const pattern = createNamePattern(repoPattern);
+        const ref = createRepoRef(tokenDec.account, repoPattern);
+        const repos = appRegistry.resolveIssuerRepos([
+          createGitHubPattern(repoRefToString(ref))
+        ]);
+        if (repos.length < 1) {
+          records.push({
+            scope: "tokenRepo",
+            token: tokenRef,
+            account: tokenDec.account,
+            pattern,
+            isConfigIssue: pattern.isLiteral
+          });
+        }
+      }
+    }
+    tokenRepoRecords.set(tokenRef, records);
+    return records;
+  }
+  function declaresAccountTargets(types) {
+    for (const type of SECRET_TYPES) {
+      const setting = types[type];
+      if (setting != null && setting !== false) return true;
+    }
+    return false;
+  }
+  function declaresRepoTargets(types) {
+    for (const type of SECRET_TYPES) {
+      if (types[type] === true) return true;
+    }
+    return types.environments.length > 0;
+  }
   function combineAccountTypes(base, additions) {
     for (const type of SECRET_TYPES) {
       if (base[type] !== false && additions[type] != null) {
@@ -60806,33 +61003,6 @@ function createProvisionRequestFactory(declarationRegistry, appRegistry, repoReg
     for (const type of SECRET_TYPES) {
       if (additions[type] != null) base[type] = additions[type];
     }
-  }
-  function createAccountTarget(platform2, type, account, setting) {
-    if (setting === "all" || setting === "private") {
-      return { platform: platform2, type, target: { account }, visibility: setting };
-    }
-    const githubPatterns = [];
-    for (const repoPattern of setting) {
-      githubPatterns.push(createGitHubPattern(`${account}/${repoPattern}`));
-    }
-    const repos = appRegistry.resolveProvisionerRepos(githubPatterns);
-    const selectedRepos = [];
-    for (const repo of repos) {
-      const ref = repoRefFromName(repo);
-      const info2 = repoRegistry.find(ref);
-      selectedRepos.push({
-        ref,
-        id: Number(info2.id),
-        visibility: info2.visibility,
-        customProperties: info2.custom_properties ?? {}
-      });
-    }
-    return {
-      platform: platform2,
-      type,
-      target: { account },
-      visibility: { patterns: [...setting], repos: selectedRepos }
-    };
   }
 }
 
@@ -65747,9 +65917,8 @@ function text2(value) {
 }
 
 // src/secret-type.ts
-function secretTypeText(target) {
-  const type = target.type;
-  switch (target.type) {
+function secretTypeLabel(type) {
+  switch (type) {
     case "actions":
       return "GitHub Actions";
     case "agents":
@@ -65758,12 +65927,16 @@ function secretTypeText(target) {
       return "GitHub Codespaces";
     case "dependabot":
       return "Dependabot";
-    case "environment":
-      return `GitHub environment ${target.target.environment}`;
   }
   throw new Error(
     `Invariant violation: Unexpected secret type ${JSON.stringify(type)}`
   );
+}
+function secretTypeText(target) {
+  if (target.type === "environment") {
+    return `GitHub environment ${target.target.environment}`;
+  }
+  return secretTypeLabel(target.type);
 }
 function secretTypeMdast(target) {
   const type = target.type;
@@ -65801,6 +65974,86 @@ function createSequencer() {
   };
 }
 
+// src/unresolved-pattern.ts
+function unresolvedPatternIcon(record) {
+  return record.isConfigIssue ? FAIL_ICON : DASH_ICON;
+}
+function hasUnresolvedConfigIssue(patterns) {
+  for (const record of patterns) {
+    if (record.isConfigIssue) return true;
+  }
+  return false;
+}
+function unresolvedPatternMdast(record) {
+  const content = [];
+  for (const part of unresolvedPatternParts(record)) {
+    content.push(part.code ? inlineCode2(part.text) : text2(part.text));
+  }
+  return content;
+}
+function unresolvedPatternText(record) {
+  let rendered = "";
+  for (const part of unresolvedPatternParts(record)) {
+    rendered += part.text;
+  }
+  return rendered;
+}
+function unresolvedPatternParts(record) {
+  switch (record.scope) {
+    case "repo":
+      return [
+        { text: "repo pattern " },
+        { text: record.pattern.toString(), code: true },
+        {
+          text: " didn't resolve to any repository reachable by a provisioner"
+        }
+      ];
+    case "account":
+      return [
+        { text: "account pattern " },
+        { text: record.pattern.toString(), code: true },
+        { text: " didn't resolve to any account reachable by a provisioner" }
+      ];
+    case "selectedRepo":
+      return [
+        { text: "selected-repo pattern " },
+        { text: record.pattern.toString(), code: true },
+        { text: " for account " },
+        { text: record.account, code: true },
+        { text: ` (${secretTypesLabel(record.secretTypes)})` },
+        {
+          text: " didn't resolve to any repository reachable by a provisioner"
+        }
+      ];
+    case "environment":
+      return [
+        { text: "environment pattern " },
+        { text: record.pattern.toString(), code: true },
+        { text: " didn't resolve to any environment in " },
+        { text: repoRefToString(record.repo), code: true }
+      ];
+    case "tokenRepo":
+      return [
+        { text: "token declaration " },
+        { text: record.token, code: true },
+        { text: " repo pattern " },
+        { text: record.pattern.toString(), code: true },
+        { text: " didn't resolve to any repository reachable by an issuer" }
+      ];
+  }
+  throw new Error(
+    "Invariant violation: Unexpected unresolved pattern scope " + JSON.stringify(record.scope)
+  );
+}
+function secretTypesLabel(types) {
+  let labels = "";
+  for (let i2 = 0; i2 < types.length; ++i2) {
+    if (i2 > 0) labels += i2 === types.length - 1 ? " and " : ", ";
+    labels += secretTypeLabel(types[i2]);
+  }
+  return labels;
+}
+
 // src/provision-auth-explainer/account-secret-visibility-category.ts
 function accountSecretVisibilityCategoryLabel(visibility) {
   if (visibility === "all") return "all repos";
@@ -65812,7 +66065,7 @@ function accountSecretVisibilityCategoryLabel(visibility) {
 function createTextProvisionAuthExplainer() {
   const tokenSeq = createSequencer();
   return (result) => {
-    return explainSummary(result) + explainTokenDec(result) + explainTargets(result);
+    return explainSummary(result) + explainTokenDec(result) + explainTargets(result) + explainUnresolvedPatterns(result);
   };
   function explainSummary({ request: request2, isAllowed }) {
     return `${icon(isAllowed)} Repo ${repoRefToString(request2.requester)} ` + (isAllowed ? "was allowed" : "wasn't allowed") + ` to provision secret ${request2.name}:`;
@@ -65839,6 +66092,14 @@ function createTextProvisionAuthExplainer() {
     );
     let explained = "";
     for (const result of sortedResults) explained += explainTarget(result);
+    return explained;
+  }
+  function explainUnresolvedPatterns({ request: request2 }) {
+    let explained = "";
+    for (const record of request2.unresolvedPatterns) {
+      explained += `
+  ${unresolvedPatternIcon(record)} Unresolved ` + unresolvedPatternText(record);
+    }
     return explained;
   }
   function explainTarget(result) {
@@ -122250,8 +122511,28 @@ function createMarkdownProvisionAuthExplainer() {
     const summary2 = listItem2(...explainSummary(result));
     summary2.children.push(list3(listItem2(...explainTokenDec(result))));
     summary2.children.push(list3(...explainTargets(result)));
+    const unresolved = explainUnresolvedPatterns(result);
+    if (unresolved.length > 0) summary2.children.push(list3(...unresolved));
     return [list3(summary2)];
   };
+  function explainUnresolvedPatterns({
+    request: request2
+  }) {
+    const items = [];
+    for (const record of request2.unresolvedPatterns) {
+      items.push(
+        listItem2(
+          paragraph2(
+            text2(`${unresolvedPatternIcon(record)} `),
+            strong2(text2("Unresolved")),
+            text2(" "),
+            ...unresolvedPatternMdast(record)
+          )
+        )
+      );
+    }
+    return items;
+  }
   function explainSummary({
     request: request2,
     isAllowed
@@ -123159,6 +123440,7 @@ var DASHBOARD_LABEL = "gh-token-dashboard";
 var DASHBOARD_LABEL_DESCRIPTION = "A summary of GitHub token provisioning";
 var FAILURE_DASHBOARD_TITLE = "GitHub tokens couldn't be provisioned";
 var CONFIG_ISSUE_DASHBOARD_TITLE = "Token provisioning config is invalid";
+var UNRESOLVED_PATTERN_DASHBOARD_TITLE = "Token provisioning config has unresolved patterns";
 function renderFailureDashboard(context, secrets, tokenResults, tokenCreationResults, provisionResults) {
   const secretProvisioning = [];
   const tokenCreation = [];
@@ -123204,6 +123486,9 @@ function renderFailureDashboard(context, secrets, tokenResults, tokenCreationRes
       ...explainTokenCreation(token, creationResult)
     );
   }
+  const hasConfigIssue = hasAnyConfigIssue();
+  const hasWriteFailure = hasProvisioningFailure();
+  const isUnresolvedOnly = hasConfigIssue && !hasWriteFailure;
   const body = [
     gfmAlert(
       "WARNING",
@@ -123214,8 +123499,9 @@ function renderFailureDashboard(context, secrets, tokenResults, tokenCreationRes
           text2("Provision GitHub Tokens")
         ),
         text2(
-          " couldn't provision some of the requested tokens. The following is a summary of "
+          isUnresolvedOnly ? " found unresolved patterns in some of the requested tokens. " : " couldn't provision some of the requested tokens. "
         ),
+        text2("The following is a summary of "),
         linkReference2("shortcut", "workflow-run", text2("this workflow run")),
         text2(".")
       )
@@ -123226,6 +123512,10 @@ function renderFailureDashboard(context, secrets, tokenResults, tokenCreationRes
     ),
     definition2("workflow-run", context.githubRunAttemptUrl)
   ];
+  const unresolved = unresolvedPatternsSection();
+  if (unresolved.length > 0) {
+    body.push(heading2(2, text2("Unresolved patterns")), ...unresolved);
+  }
   if (secretProvisioning.length > 0) {
     body.push(heading2(2, text2("Secret provisioning")), ...secretProvisioning);
   }
@@ -123239,9 +123529,51 @@ function renderFailureDashboard(context, secrets, tokenResults, tokenCreationRes
     );
   }
   return {
-    title: FAILURE_DASHBOARD_TITLE,
+    title: isUnresolvedOnly ? UNRESOLVED_PATTERN_DASHBOARD_TITLE : FAILURE_DASHBOARD_TITLE,
     body
   };
+  function unresolvedPatternsSection() {
+    const items = [];
+    for (const secret of secrets) {
+      for (const record of secret.request.unresolvedPatterns) {
+        items.push(
+          listItem2(
+            paragraph2(
+              text2(`${unresolvedPatternIcon(record)} Secret `),
+              inlineCode2(secret.request.name),
+              text2(": "),
+              ...unresolvedPatternMdast(record)
+            )
+          )
+        );
+      }
+    }
+    if (items.length < 1) return [];
+    return [list3(...items)];
+  }
+  function hasAnyConfigIssue() {
+    for (const secret of secrets) {
+      if (hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  function hasProvisioningFailure() {
+    for (const secret of secrets) {
+      const targetResults = provisionResults.get(secret);
+      if (!targetResults || targetResults.size < 1) {
+        if (!hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)) {
+          return true;
+        }
+        continue;
+      }
+      for (const result of targetResults.values()) {
+        if (result.type !== "PROVISIONED") return true;
+      }
+    }
+    return false;
+  }
   function findScopedTokens() {
     const requesterTokens = /* @__PURE__ */ new Set();
     for (const secret of secrets) {
@@ -123423,7 +123755,7 @@ function createReconcileDashboards(findProvisionerOctokit) {
     function desiredIssue(ref) {
       const secrets = requesterSecrets(ref);
       for (const secret of secrets) {
-        if (!isFullyProvisioned(secret, provisionResults)) {
+        if (!isFullyProvisioned(secret, provisionResults) || hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)) {
           return renderFailureDashboard(
             context,
             secrets,
@@ -123676,17 +124008,48 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
   ]);
   function discoveredConfigIssues() {
     const configIssues2 = [];
+    const discoveredByRequester = /* @__PURE__ */ new Map();
     for (const discovered of requesters) {
+      discoveredByRequester.set(
+        repoRefToString(discovered.requester),
+        discovered
+      );
       if (discovered.configError) {
-        configIssues2.push({ discovered, error: discovered.configError });
+        configIssues2.push({
+          type: "error",
+          discovered,
+          error: discovered.configError
+        });
+      }
+    }
+    for (const result of authResults) {
+      const { requester, name } = result.request;
+      for (const record of result.request.unresolvedPatterns) {
+        if (!record.isConfigIssue) continue;
+        const discovered = discoveredByRequester.get(
+          repoRefToString(requester)
+        );
+        if (!discovered) {
+          throw new Error(
+            `Invariant violation: No discovered requester for ${repoRefToString(requester)}`
+          );
+        }
+        configIssues2.push({
+          type: "unresolved",
+          discovered,
+          secretName: name,
+          record
+        });
       }
     }
     configIssues2.sort(
-      (a2, b2) => repoRefToString(a2.discovered.requester).localeCompare(
-        repoRefToString(b2.discovered.requester)
-      )
+      (a2, b2) => configIssueSortKey(a2).localeCompare(configIssueSortKey(b2))
     );
     return configIssues2;
+  }
+  function configIssueSortKey(issue2) {
+    const requester = repoRefToString(issue2.discovered.requester);
+    return issue2.type === "error" ? requester : `${requester}\0${issue2.secretName}\0${unresolvedPatternText(issue2.record)}`;
   }
   function installationIssuesSection() {
     if (installationIssueCount < 1) return [];
@@ -123708,19 +124071,20 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
     for (const configIssue of configIssues) {
       rows.push(configIssueRow(configIssue));
     }
-    const requesterConfigCount = pluralize(
+    const hasUnresolved = configIssuesHaveUnresolved();
+    const configIssueCount = pluralize(
+      allConfigIssues.length,
+      "config issue",
+      "config issues"
+    );
+    const warningText = hasUnresolved ? `${configIssueCount} ${allConfigIssues.length === 1 ? "was" : "were"} found.` : `${pluralize(
       allConfigIssues.length,
       "requester config",
       "requester configs"
-    );
+    )} couldn't be parsed or validated.`;
     return [
       heading2(3, text2("Config issues")),
-      gfmAlert(
-        "WARNING",
-        paragraph2(
-          text2(`${requesterConfigCount} couldn't be parsed or validated.`)
-        )
-      ),
+      gfmAlert("WARNING", paragraph2(text2(warningText))),
       table(
         ["left", "left", "left"],
         [[], [text2("Requester")], [text2("Reason")]],
@@ -123733,7 +124097,16 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
       )
     ];
   }
+  function configIssuesHaveUnresolved() {
+    for (const configIssue of allConfigIssues) {
+      if (configIssue.type === "unresolved") return true;
+    }
+    return false;
+  }
   function configIssueRow(configIssue) {
+    if (configIssue.type === "unresolved") {
+      return unresolvedConfigIssueRow(configIssue);
+    }
     const { discovered, error: error2 } = configIssue;
     addAccountOrRepoDef(discovered.requester);
     return [
@@ -123745,6 +124118,28 @@ function renderSummary(context, requesters, authResult, tokenCreationResults, pr
           addConfigDef(discovered),
           text2(configIssueReason(error2))
         )
+      ]
+    ];
+  }
+  function unresolvedConfigIssueRow({
+    discovered,
+    secretName,
+    record
+  }) {
+    addAccountOrRepoDef(discovered.requester);
+    return [
+      [text2(FAIL_ICON)],
+      [accountOrRepoLinkRef(discovered.requester)],
+      [
+        linkReference2(
+          "full",
+          addConfigDef(discovered),
+          text2("Unresolved pattern")
+        ),
+        text2(": Secret "),
+        inlineCode2(secretName),
+        text2(", "),
+        ...unresolvedPatternMdast(record)
       ]
     ];
   }
@@ -124603,6 +124998,7 @@ try {
 /* istanbul ignore next - Prevented at registration time - @preserve */
 /* istanbul ignore next - Prevented at discovery time - @preserve*/
 /* istanbul ignore next - @preserve */
+/* istanbul ignore next - exhaustive over UnresolvedPattern - @preserve */
 /* istanbul ignore next - never seen errors be nullish - @preserve */
 /* istanbul ignore next - never seen without an account login - @preserve */
 /* istanbul ignore next - parseRequesterConfig always throws with a cause - @preserve */
@@ -124611,6 +125007,7 @@ try {
 /* istanbul ignore next - only called for requesters with a config error - @preserve */
 /* istanbul ignore next - GitHub always populates a known visibility - @preserve */
 /* istanbul ignore next - prevented by discovery - @preserve */
+/* istanbul ignore next - every auth result has a discovered requester - @preserve */
 /* istanbul ignore next - allowed rows always have a token result - @preserve */
 /* istanbul ignore next - allowed rows always have provision results - @preserve */
 /* istanbul ignore file - TODO: remove coverage ignore - @preserve */

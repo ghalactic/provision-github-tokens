@@ -186,6 +186,7 @@ export function createTestProvisionAuthResult(
       }),
       name: "SECRET_A",
       to: results.map((targetResult) => targetResult.target),
+      unresolvedPatterns: [],
     },
     results,
     isMissingTargets,

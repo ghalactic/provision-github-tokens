@@ -23,6 +23,10 @@ import type {
 } from "../type/provision-auth-result.js";
 import type { ProvisionSecretsRule } from "../type/provision-rule.js";
 import type { TokenAuthResult } from "../type/token-auth-result.js";
+import {
+  unresolvedPatternIcon,
+  unresolvedPatternText,
+} from "../unresolved-pattern.js";
 import { accountSecretVisibilityCategoryLabel } from "./account-secret-visibility-category.js";
 
 export function createTextProvisionAuthExplainer(): ProvisionAuthResultExplainer<string> {
@@ -30,7 +34,10 @@ export function createTextProvisionAuthExplainer(): ProvisionAuthResultExplainer
 
   return (result) => {
     return (
-      explainSummary(result) + explainTokenDec(result) + explainTargets(result)
+      explainSummary(result) +
+      explainTokenDec(result) +
+      explainTargets(result) +
+      explainUnresolvedPatterns(result)
     );
   };
 
@@ -70,6 +77,18 @@ export function createTextProvisionAuthExplainer(): ProvisionAuthResultExplainer
 
     let explained = "";
     for (const result of sortedResults) explained += explainTarget(result);
+
+    return explained;
+  }
+
+  function explainUnresolvedPatterns({ request }: ProvisionAuthResult): string {
+    let explained = "";
+
+    for (const record of request.unresolvedPatterns) {
+      explained +=
+        `\n  ${unresolvedPatternIcon(record)} Unresolved ` +
+        unresolvedPatternText(record);
+    }
 
     return explained;
   }

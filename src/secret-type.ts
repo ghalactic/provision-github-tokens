@@ -1,11 +1,12 @@
 import type { PhrasingContent } from "mdast";
 import { inlineCode, strong, text } from "./markdown.js";
-import type { ProvisionRequestTarget } from "./provision-request.js";
+import type {
+  AccountOrRepoSecretType,
+  ProvisionRequestTarget,
+} from "./provision-request.js";
 
-export function secretTypeText(target: ProvisionRequestTarget): string {
-  const type = target.type;
-
-  switch (target.type) {
+export function secretTypeLabel(type: AccountOrRepoSecretType): string {
+  switch (type) {
     case "actions":
       return "GitHub Actions";
     case "agents":
@@ -14,14 +15,20 @@ export function secretTypeText(target: ProvisionRequestTarget): string {
       return "GitHub Codespaces";
     case "dependabot":
       return "Dependabot";
-    case "environment":
-      return `GitHub environment ${target.target.environment}`;
   }
 
   /* istanbul ignore next - @preserve */
   throw new Error(
     `Invariant violation: Unexpected secret type ${JSON.stringify(type)}`,
   );
+}
+
+export function secretTypeText(target: ProvisionRequestTarget): string {
+  if (target.type === "environment") {
+    return `GitHub environment ${target.target.environment}`;
+  }
+
+  return secretTypeLabel(target.type);
 }
 
 export function secretTypeMdast(

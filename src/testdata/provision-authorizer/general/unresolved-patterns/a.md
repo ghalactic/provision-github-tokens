@@ -1,0 +1,13 @@
+- ✅ Repo `account-x/repo-x` **was allowed** to provision secret `SECRET_A`:
+  - ✅ **Can** use token declaration `account-y/repo-y.token-y`
+  * ✅ **Can** provision token to **GitHub Actions** secret in account `account-a`:
+    - ✅ Account `account-a` was **allowed** access to token `#1`
+    - ✅ **Can** provision to **private repos** based on 1 rule:
+      - ✅ **Allowed** by rule `#1`
+  - ❌ **Unresolved** repo pattern `account-a/missing` didn't resolve to any repository reachable by a provisioner
+  - ➖ **Unresolved** account pattern `missing-*` didn't resolve to any account reachable by a provisioner
+  - ➖ **Unresolved** selected-repo pattern `team-*` for account `account-a` (GitHub Actions and GitHub Codespaces) didn't resolve to any repository reachable by a provisioner
+  - ❌ **Unresolved** selected-repo pattern `solo` for account `account-a` (GitHub Actions) didn't resolve to any repository reachable by a provisioner
+  - ❌ **Unresolved** selected-repo pattern `many` for account `account-a` (GitHub Actions, GitHub Codespaces and Dependabot) didn't resolve to any repository reachable by a provisioner
+  - ➖ **Unresolved** environment pattern `staging-*` didn't resolve to any environment in `account-a/repo-b`
+  - ❌ **Unresolved** token declaration `account-y/repo-y.token-y` repo pattern `api` didn't resolve to any repository reachable by an issuer
