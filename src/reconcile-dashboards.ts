@@ -28,6 +28,7 @@ import type {
 import type { ProvisionResult } from "./type/provision-result.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
+import { hasUnresolvedConfigIssue } from "./unresolved-pattern.js";
 import { workPermissionsFor } from "./work-permissions.js";
 
 export type ReconcileDashboards = (
@@ -148,7 +149,10 @@ export function createReconcileDashboards(
       const secrets = requesterSecrets(ref);
 
       for (const secret of secrets) {
-        if (!isFullyProvisioned(secret, provisionResults)) {
+        if (
+          !isFullyProvisioned(secret, provisionResults) ||
+          hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)
+        ) {
           return renderFailureDashboard(
             context,
             secrets,

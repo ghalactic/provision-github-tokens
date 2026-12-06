@@ -33,8 +33,10 @@ import {
   CONFIG_ISSUE_DASHBOARD_TITLE,
   DASHBOARD_LABEL,
   FAILURE_DASHBOARD_TITLE,
+  UNRESOLVED_PATTERN_DASHBOARD_TITLE,
 } from "./dashboard.js";
 import type { DiscoveredRequester } from "./discover-requesters.js";
+import { createGitHubPattern } from "./github-pattern.js";
 import { createRepoRef } from "./github-reference.js";
 import { createReconcileDashboards } from "./reconcile-dashboards.js";
 import type { ProviderConfig } from "./type/provider-config.js";
@@ -677,6 +679,276 @@ it("closes dashboards when everything is provisioned", async () => {
   expect(issues[0]).toMatchObject({ number: 7, state: "closed" });
   expect(__getIssueComments("org-a", "repo-a", 7)).toEqual([
     "Closing this dashboard because all issues have been resolved.",
+  ]);
+});
+
+it("creates a dashboard for an unresolved literal pattern when everything is provisioned", async () => {
+  const [[orgA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { issues: "write" },
+    [[orgA, "selected"]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+  const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
+
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: createRepoRef("org-a", "repo-a"),
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("org-a/missing"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+  });
+  const [targetResult] = secret.results;
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([[secret, new Map([[targetResult, createTestProvisionedResult()]])]]);
+
+  const config: ProviderConfig = {
+    dashboards: { enabled: true },
+    permissions: { rules: [] },
+    provision: { rules: { secrets: [] } },
+  };
+
+  const discovered: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("org-a", "repo-a"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      config: {
+        $schema: "",
+        dashboard: { enabled: true },
+        tokens: {},
+        provision: { secrets: {} },
+      },
+    },
+  ];
+
+  await reconcileDashboards(
+    testContext,
+    config,
+    discovered,
+    [],
+    new Map(),
+    provisionResults,
+  );
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Reconciling token dashboards
+    ::debug::Found 0 open dashboards in org-a/repo-a
+    ::debug::Created dashboard label in org-a/repo-a
+    Created dashboard https://github.example.com/org-a/repo-a/issues/1
+    "
+  `);
+  expect(__getIssues("org-a", "repo-a")).toEqual([
+    expect.objectContaining({
+      state: "open",
+      title: UNRESOLVED_PATTERN_DASHBOARD_TITLE,
+      labels: [{ name: DASHBOARD_LABEL }],
+    }),
+  ]);
+});
+
+it("closes dashboards when the only unresolved patterns are wildcards", async () => {
+  const [[orgA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { issues: "write" },
+    [[orgA, "selected"]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+  const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
+
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: createRepoRef("org-a", "repo-a"),
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("org-a/missing-*"),
+          isConfigIssue: false,
+        },
+      ],
+    }),
+  });
+  const [targetResult] = secret.results;
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([[secret, new Map([[targetResult, createTestProvisionedResult()]])]]);
+
+  const config: ProviderConfig = {
+    dashboards: { enabled: true },
+    permissions: { rules: [] },
+    provision: { rules: { secrets: [] } },
+  };
+
+  const discovered: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("org-a", "repo-a"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      config: {
+        $schema: "",
+        dashboard: { enabled: true },
+        tokens: {},
+        provision: { secrets: {} },
+      },
+    },
+  ];
+
+  __setIssues(repoA.full_name, [
+    createTestIssue(
+      "org-a",
+      "repo-a",
+      7,
+      "open",
+      FAILURE_DASHBOARD_TITLE,
+      "stale body",
+      [DASHBOARD_LABEL],
+    ),
+  ]);
+
+  await reconcileDashboards(
+    testContext,
+    config,
+    discovered,
+    [],
+    new Map(),
+    provisionResults,
+  );
+
+  const issues = __getIssues("org-a", "repo-a");
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Reconciling token dashboards
+    ::debug::Found 1 open dashboard in org-a/repo-a
+    Closed dashboard https://github.example.com/org-a/repo-a/issues/7
+    "
+  `);
+  expect(issues).toHaveLength(1);
+  expect(issues[0]).toMatchObject({ number: 7, state: "closed" });
+  expect(__getIssueComments("org-a", "repo-a", 7)).toEqual([
+    "Closing this dashboard because all issues have been resolved.",
+  ]);
+});
+
+it("keeps the existing failure dashboard when a wildcard-only declaration has no targets", async () => {
+  // The wildcard record is informational, but the declaration still resolves to
+  // no targets, so the pre-existing missing-target failure stands.
+  const [[orgA, [repoA]]] = createTestInstallationAccounts([
+    "Organization",
+    100,
+    "org-a",
+    ["repo-a"],
+  ]);
+  const [[appA, [appAInstallationA]]] = createTestApps([
+    "App A",
+    { issues: "write" },
+    [[orgA, "selected"]],
+  ]);
+
+  const appRegistry = createTestAppRegistry(createTestRepoRegistry(), {
+    app: appA,
+    provisioner: true,
+    installations: [[appAInstallationA, [repoA]]],
+  });
+  const { findProvisionerOctokit } = createTestOctokitFactory(appRegistry);
+  const reconcileDashboards = createReconcileDashboards(findProvisionerOctokit);
+
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: createRepoRef("org-a", "repo-a"),
+      to: [],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("org-a/missing-*"),
+          isConfigIssue: false,
+        },
+      ],
+    }),
+    results: [],
+    isMissingTargets: true,
+  });
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([[secret, new Map()]]);
+
+  const config: ProviderConfig = {
+    dashboards: { enabled: true },
+    permissions: { rules: [] },
+    provision: { rules: { secrets: [] } },
+  };
+
+  const discovered: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("org-a", "repo-a"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      config: {
+        $schema: "",
+        dashboard: { enabled: true },
+        tokens: {},
+        provision: { secrets: {} },
+      },
+    },
+  ];
+
+  await reconcileDashboards(
+    testContext,
+    config,
+    discovered,
+    [],
+    new Map(),
+    provisionResults,
+  );
+
+  expect(__getOutput()).toMatchInlineSnapshot(`
+    "::debug::Reconciling token dashboards
+    ::debug::Found 0 open dashboards in org-a/repo-a
+    ::debug::Created dashboard label in org-a/repo-a
+    Created dashboard https://github.example.com/org-a/repo-a/issues/1
+    "
+  `);
+  expect(__getIssues("org-a", "repo-a")).toEqual([
+    expect.objectContaining({
+      state: "open",
+      title: FAILURE_DASHBOARD_TITLE,
+      labels: [{ name: DASHBOARD_LABEL }],
+    }),
   ]);
 });
 

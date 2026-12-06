@@ -33,6 +33,10 @@ import type {
 } from "../type/provision-auth-result.js";
 import type { ProvisionSecretsRule } from "../type/provision-rule.js";
 import type { TokenAuthResult } from "../type/token-auth-result.js";
+import {
+  unresolvedPatternIcon,
+  unresolvedPatternMdast,
+} from "../unresolved-pattern.js";
 import { accountSecretVisibilityCategoryLabel } from "./account-secret-visibility-category.js";
 
 export function createMarkdownProvisionAuthExplainer(): ProvisionAuthResultExplainer<
@@ -46,8 +50,32 @@ export function createMarkdownProvisionAuthExplainer(): ProvisionAuthResultExpla
     summary.children.push(list(listItem(...explainTokenDec(result))));
     summary.children.push(list(...explainTargets(result)));
 
+    const unresolved = explainUnresolvedPatterns(result);
+    if (unresolved.length > 0) summary.children.push(list(...unresolved));
+
     return [list(summary)];
   };
+
+  function explainUnresolvedPatterns({
+    request,
+  }: ProvisionAuthResult): ListItem[] {
+    const items: ListItem[] = [];
+
+    for (const record of request.unresolvedPatterns) {
+      items.push(
+        listItem(
+          paragraph(
+            text(`${unresolvedPatternIcon(record)} `),
+            strong(text("Unresolved")),
+            text(" "),
+            ...unresolvedPatternMdast(record),
+          ),
+        ),
+      );
+    }
+
+    return items;
+  }
 
   function explainSummary({
     request,

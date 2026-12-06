@@ -25,7 +25,9 @@ import type { AuthorizeResult } from "./authorizer.js";
 import { ValidateError } from "./config/validation.js";
 import { ParseYamlError } from "./config/yaml.js";
 import type { DiscoveredRequester } from "./discover-requesters.js";
+import { createGitHubPattern } from "./github-pattern.js";
 import { createRepoRef } from "./github-reference.js";
+import { createNamePattern } from "./name-pattern.js";
 import { renderSummary } from "./summary.js";
 import type {
   ProvisionAuthResult,
@@ -186,6 +188,201 @@ it("renders a summary with only config issues", async () => {
       0,
     ),
   ).toMatchFileSnapshot(join(fixturesPath, "config-issues-only.md"));
+});
+
+it("renders unresolved literal patterns as config issues and omits wildcards", async () => {
+  const accountAActionsTarget = createTestAccountProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "private",
+  );
+
+  const tokenAuthResult = createTestTokenAuthResult();
+
+  const targetResult = createTestProvisionAuthTargetResult({
+    target: accountAActionsTarget,
+    tokenAuthResult,
+  });
+
+  const provisionAuthResult = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-w", repo: "repo-w" },
+      tokenDec: tokenAuthResult.request.tokenDec,
+      secretDec: createTestSecretDec({
+        token: "account-a/repo-a.token-a",
+        github: { accounts: { "account-a": { actions: "private" } } },
+      }),
+      to: [accountAActionsTarget],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+        {
+          scope: "account",
+          pattern: createNamePattern("missing-account"),
+          isConfigIssue: true,
+        },
+        {
+          scope: "selectedRepo",
+          account: "account-a",
+          pattern: createNamePattern("team-*"),
+          secretTypes: ["actions"],
+          isConfigIssue: false,
+        },
+      ],
+    }),
+    results: [targetResult],
+  });
+
+  const provisionAuthResultB = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-w", repo: "repo-w" },
+      name: "SECRET_B",
+      tokenDec: tokenAuthResult.request.tokenDec,
+      secretDec: createTestSecretDec({
+        token: "account-a/repo-a.token-a",
+        github: { accounts: { "account-a": { actions: "private" } } },
+      }),
+      to: [accountAActionsTarget],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/other-missing"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+    results: [targetResult],
+  });
+
+  const authResult: AuthorizeResult = {
+    provisionResults: [provisionAuthResult, provisionAuthResultB],
+    tokenResults: [tokenAuthResult],
+  };
+
+  const requesters: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("account-w", "repo-w"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "4444444444444444444444444444444444444444",
+      config: {
+        $schema: "",
+        dashboard: { enabled: true },
+        tokens: {},
+        provision: { secrets: {} },
+      },
+    },
+  ];
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([
+    [
+      provisionAuthResult,
+      new Map<ProvisionAuthTargetResult, ProvisionResult>([
+        [targetResult, createTestProvisionedResult()],
+      ]),
+    ],
+    [
+      provisionAuthResultB,
+      new Map<ProvisionAuthTargetResult, ProvisionResult>([
+        [targetResult, createTestProvisionedResult()],
+      ]),
+    ],
+  ]);
+
+  await expect(
+    renderSummary(
+      testContext,
+      requesters,
+      authResult,
+      new Map<TokenAuthResult, TokenCreationResult>(),
+      provisionResults,
+      0,
+    ),
+  ).toMatchFileSnapshot(join(fixturesPath, "unresolved-config-issues.md"));
+});
+
+it("renders a single unresolved literal config issue", async () => {
+  const accountAActionsTarget = createTestAccountProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "private",
+  );
+
+  const tokenAuthResult = createTestTokenAuthResult();
+
+  const targetResult = createTestProvisionAuthTargetResult({
+    target: accountAActionsTarget,
+    tokenAuthResult,
+  });
+
+  const provisionAuthResult = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-w", repo: "repo-w" },
+      tokenDec: tokenAuthResult.request.tokenDec,
+      secretDec: createTestSecretDec({
+        token: "account-a/repo-a.token-a",
+        github: { accounts: { "account-a": { actions: "private" } } },
+      }),
+      to: [accountAActionsTarget],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+    results: [targetResult],
+  });
+
+  const authResult: AuthorizeResult = {
+    provisionResults: [provisionAuthResult],
+    tokenResults: [tokenAuthResult],
+  };
+
+  const requesters: DiscoveredRequester[] = [
+    {
+      requester: createRepoRef("account-w", "repo-w"),
+      configPath: ".github/ghalactic/provision-github-tokens.yml",
+      configSha: "4444444444444444444444444444444444444444",
+      config: {
+        $schema: "",
+        dashboard: { enabled: true },
+        tokens: {},
+        provision: { secrets: {} },
+      },
+    },
+  ];
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([
+    [
+      provisionAuthResult,
+      new Map<ProvisionAuthTargetResult, ProvisionResult>([
+        [targetResult, createTestProvisionedResult()],
+      ]),
+    ],
+  ]);
+
+  await expect(
+    renderSummary(
+      testContext,
+      requesters,
+      authResult,
+      new Map<TokenAuthResult, TokenCreationResult>(),
+      provisionResults,
+      0,
+    ),
+  ).toMatchFileSnapshot(
+    join(fixturesPath, "single-unresolved-config-issue.md"),
+  );
 });
 
 it("renders installation issues before config issues", async () => {

@@ -27,10 +27,13 @@ import { parseYaml } from "./config/yaml.js";
 import {
   CONFIG_ISSUE_DASHBOARD_TITLE,
   FAILURE_DASHBOARD_TITLE,
+  UNRESOLVED_PATTERN_DASHBOARD_TITLE,
   renderConfigIssueDashboard,
   renderFailureDashboard,
 } from "./dashboard.js";
+import { createGitHubPattern } from "./github-pattern.js";
 import { toMarkdown } from "./markdown.js";
+import { createNamePattern } from "./name-pattern.js";
 import type {
   ProvisionAuthResult,
   ProvisionAuthTargetResult,
@@ -877,4 +880,183 @@ it("omits token sections when authorization has no token result", () => {
   expect(toMarkdown(issue.body)).toContain("## Request authorization");
   expect(toMarkdown(issue.body)).not.toContain("## Token creation");
   expect(toMarkdown(issue.body)).not.toContain("### Token");
+});
+
+it("renders unresolved patterns with a config issue title", async () => {
+  const target = createTestAccountProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "private",
+  );
+  const tokenAuthResult = createTestTokenAuthResult();
+  const targetResult = createTestProvisionAuthTargetResult({
+    target,
+    tokenAuthResult,
+  });
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-x", repo: "repo-x" },
+      tokenDec: tokenAuthResult.request.tokenDec,
+      secretDec: createTestSecretDec({
+        token: "account-a/repo-a.token-a",
+      }),
+      to: [target],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+        {
+          scope: "account",
+          pattern: createNamePattern("missing-*"),
+          isConfigIssue: false,
+        },
+        {
+          scope: "selectedRepo",
+          account: "account-a",
+          pattern: createNamePattern("team-*"),
+          secretTypes: ["actions", "codespaces"],
+          isConfigIssue: false,
+        },
+        {
+          scope: "environment",
+          repo: { account: "account-a", repo: "repo-b" },
+          pattern: createNamePattern("staging"),
+          isConfigIssue: false,
+        },
+        {
+          scope: "tokenRepo",
+          token: "account-a/repo-a.token-a",
+          account: "account-a",
+          pattern: createNamePattern("api-*"),
+          isConfigIssue: false,
+        },
+      ],
+    }),
+    results: [targetResult],
+  });
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([
+    [
+      secret,
+      new Map<ProvisionAuthTargetResult, ProvisionResult>([
+        [targetResult, createTestProvisionedResult()],
+      ]),
+    ],
+  ]);
+
+  const issue = renderFailureDashboard(
+    testContext,
+    [secret],
+    [tokenAuthResult],
+    new Map(),
+    provisionResults,
+  );
+
+  expect(issue.title).toBe(UNRESOLVED_PATTERN_DASHBOARD_TITLE);
+  await expect(toMarkdown(issue.body)).toMatchFileSnapshot(
+    join(fixturesPath, "unresolved-patterns.md"),
+  );
+});
+
+it("uses the failure title when a config issue and a write failure occur", () => {
+  const target = createTestAccountProvisionRequestTarget(
+    "actions",
+    "account-a",
+    "private",
+  );
+  const tokenAuthResult = createTestTokenAuthResult();
+  const targetResult = createTestProvisionAuthTargetResult({
+    target,
+    tokenAuthResult,
+  });
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-x", repo: "repo-x" },
+      to: [target],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+    results: [targetResult],
+  });
+
+  const provisionResults = new Map<
+    ProvisionAuthResult,
+    Map<ProvisionAuthTargetResult, ProvisionResult>
+  >([
+    [
+      secret,
+      new Map<ProvisionAuthTargetResult, ProvisionResult>([
+        [targetResult, { type: "NO_TOKEN" }],
+      ]),
+    ],
+  ]);
+
+  const issue = renderFailureDashboard(
+    testContext,
+    [secret],
+    [tokenAuthResult],
+    new Map(),
+    provisionResults,
+  );
+
+  expect(issue.title).toBe(FAILURE_DASHBOARD_TITLE);
+});
+
+it("uses the config issue title when unresolved patterns explain missing targets", () => {
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-x", repo: "repo-x" },
+      to: [],
+      unresolvedPatterns: [
+        {
+          scope: "repo",
+          pattern: createGitHubPattern("account-a/missing"),
+          isConfigIssue: true,
+        },
+      ],
+    }),
+    results: [],
+    isMissingTargets: true,
+  });
+
+  const issue = renderFailureDashboard(
+    testContext,
+    [secret],
+    [],
+    new Map(),
+    new Map([[secret, new Map<ProvisionAuthTargetResult, ProvisionResult>()]]),
+  );
+
+  expect(issue.title).toBe(UNRESOLVED_PATTERN_DASHBOARD_TITLE);
+});
+
+it("uses the failure title when missing targets have no unresolved patterns", () => {
+  const secret = createTestProvisionAuthResult({
+    request: createTestProvisionRequest({
+      requester: { account: "account-x", repo: "repo-x" },
+      to: [],
+    }),
+    results: [],
+    isMissingTargets: true,
+  });
+
+  const issue = renderFailureDashboard(
+    testContext,
+    [secret],
+    [],
+    new Map(),
+    new Map([[secret, new Map<ProvisionAuthTargetResult, ProvisionResult>()]]),
+  );
+
+  expect(issue.title).toBe(FAILURE_DASHBOARD_TITLE);
 });

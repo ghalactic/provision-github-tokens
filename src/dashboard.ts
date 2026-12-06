@@ -1,5 +1,5 @@
 import type { ErrorObject } from "ajv";
-import type { Paragraph, RootContent } from "mdast";
+import type { ListItem, Paragraph, RootContent } from "mdast";
 import { ValidateError } from "./config/validation.js";
 import { ParseYamlError } from "./config/yaml.js";
 import type { Context } from "./context.js";
@@ -30,6 +30,11 @@ import type {
 import type { ProvisionResult } from "./type/provision-result.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
+import {
+  hasUnresolvedConfigIssue,
+  unresolvedPatternIcon,
+  unresolvedPatternMdast,
+} from "./unresolved-pattern.js";
 
 export const DASHBOARD_LABEL = "gh-token-dashboard";
 export const DASHBOARD_LABEL_DESCRIPTION =
@@ -37,6 +42,8 @@ export const DASHBOARD_LABEL_DESCRIPTION =
 export const FAILURE_DASHBOARD_TITLE = "GitHub tokens couldn't be provisioned";
 export const CONFIG_ISSUE_DASHBOARD_TITLE =
   "Token provisioning config is invalid";
+export const UNRESOLVED_PATTERN_DASHBOARD_TITLE =
+  "Token provisioning config has unresolved patterns";
 
 export type DashboardIssue = {
   title: string;
@@ -111,6 +118,10 @@ export function renderFailureDashboard(
     );
   }
 
+  const hasConfigIssue = hasAnyConfigIssue();
+  const hasWriteFailure = hasProvisioningFailure();
+  const isUnresolvedOnly = hasConfigIssue && !hasWriteFailure;
+
   const body: RootContent[] = [
     gfmAlert(
       "WARNING",
@@ -121,9 +132,11 @@ export function renderFailureDashboard(
           text("Provision GitHub Tokens"),
         ),
         text(
-          " couldn't provision some of the requested tokens. " +
-            "The following is a summary of ",
+          isUnresolvedOnly
+            ? " found unresolved patterns in some of the requested tokens. "
+            : " couldn't provision some of the requested tokens. ",
         ),
+        text("The following is a summary of "),
         linkReference("shortcut", "workflow-run", text("this workflow run")),
         text("."),
       ),
@@ -134,6 +147,11 @@ export function renderFailureDashboard(
     ),
     definition("workflow-run", context.githubRunAttemptUrl),
   ];
+
+  const unresolved = unresolvedPatternsSection();
+  if (unresolved.length > 0) {
+    body.push(heading(2, text("Unresolved patterns")), ...unresolved);
+  }
 
   if (secretProvisioning.length > 0) {
     body.push(heading(2, text("Secret provisioning")), ...secretProvisioning);
@@ -151,9 +169,64 @@ export function renderFailureDashboard(
   }
 
   return {
-    title: FAILURE_DASHBOARD_TITLE,
+    title: isUnresolvedOnly
+      ? UNRESOLVED_PATTERN_DASHBOARD_TITLE
+      : FAILURE_DASHBOARD_TITLE,
     body,
   };
+
+  function unresolvedPatternsSection(): RootContent[] {
+    const items: ListItem[] = [];
+
+    for (const secret of secrets) {
+      for (const record of secret.request.unresolvedPatterns) {
+        items.push(
+          listItem(
+            paragraph(
+              text(`${unresolvedPatternIcon(record)} Secret `),
+              inlineCode(secret.request.name),
+              text(": "),
+              ...unresolvedPatternMdast(record),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (items.length < 1) return [];
+
+    return [list(...items)];
+  }
+
+  function hasAnyConfigIssue(): boolean {
+    for (const secret of secrets) {
+      if (hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function hasProvisioningFailure(): boolean {
+    for (const secret of secrets) {
+      const targetResults = provisionResults.get(secret);
+
+      if (!targetResults || targetResults.size < 1) {
+        if (!hasUnresolvedConfigIssue(secret.request.unresolvedPatterns)) {
+          return true;
+        }
+
+        continue;
+      }
+
+      for (const result of targetResults.values()) {
+        if (result.type !== "PROVISIONED") return true;
+      }
+    }
+
+    return false;
+  }
 
   function findScopedTokens(): TokenAuthResult[] {
     const requesterTokens = new Set<TokenAuthResult>();

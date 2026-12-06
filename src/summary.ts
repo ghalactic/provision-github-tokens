@@ -26,7 +26,10 @@ import {
   toMarkdown,
 } from "./markdown.js";
 import { pluralize } from "./pluralize.js";
-import type { ProvisionRequestTarget } from "./provision-request.js";
+import type {
+  ProvisionRequestTarget,
+  UnresolvedPattern,
+} from "./provision-request.js";
 import type {
   ProvisionAuthResult,
   ProvisionAuthTargetResult,
@@ -34,6 +37,10 @@ import type {
 import type { ProvisionResult } from "./type/provision-result.js";
 import type { TokenAuthResult } from "./type/token-auth-result.js";
 import type { TokenCreationResult } from "./type/token-creation-result.js";
+import {
+  unresolvedPatternMdast,
+  unresolvedPatternText,
+} from "./unresolved-pattern.js";
 
 const LINK_REF_PREFIX = "gh/";
 const MAX_ROWS = 1000;
@@ -110,20 +117,63 @@ export function renderSummary(
 
   function discoveredConfigIssues(): ConfigIssue[] {
     const configIssues: ConfigIssue[] = [];
+    const discoveredByRequester = new Map<string, DiscoveredRequester>();
 
     for (const discovered of requesters) {
+      discoveredByRequester.set(
+        repoRefToString(discovered.requester),
+        discovered,
+      );
+
       if (discovered.configError) {
-        configIssues.push({ discovered, error: discovered.configError });
+        configIssues.push({
+          type: "error",
+          discovered,
+          error: discovered.configError,
+        });
+      }
+    }
+
+    for (const result of authResults) {
+      const { requester, name } = result.request;
+
+      for (const record of result.request.unresolvedPatterns) {
+        if (!record.isConfigIssue) continue;
+
+        const discovered = discoveredByRequester.get(
+          repoRefToString(requester),
+        );
+
+        /* istanbul ignore next - every auth result has a discovered requester - @preserve */
+        if (!discovered) {
+          throw new Error(
+            "Invariant violation: " +
+              `No discovered requester for ${repoRefToString(requester)}`,
+          );
+        }
+
+        configIssues.push({
+          type: "unresolved",
+          discovered,
+          secretName: name,
+          record,
+        });
       }
     }
 
     configIssues.sort((a, b) =>
-      repoRefToString(a.discovered.requester).localeCompare(
-        repoRefToString(b.discovered.requester),
-      ),
+      configIssueSortKey(a).localeCompare(configIssueSortKey(b)),
     );
 
     return configIssues;
+  }
+
+  function configIssueSortKey(issue: ConfigIssue): string {
+    const requester = repoRefToString(issue.discovered.requester);
+
+    return issue.type === "error"
+      ? requester
+      : `${requester}\0${issue.secretName}\0${unresolvedPatternText(issue.record)}`;
   }
 
   function installationIssuesSection(): RootContent[] {
@@ -152,20 +202,23 @@ export function renderSummary(
       rows.push(configIssueRow(configIssue));
     }
 
-    const requesterConfigCount = pluralize(
+    const hasUnresolved = configIssuesHaveUnresolved();
+    const configIssueCount = pluralize(
       allConfigIssues.length,
-      "requester config",
-      "requester configs",
+      "config issue",
+      "config issues",
     );
+    const warningText = hasUnresolved
+      ? `${configIssueCount} ${allConfigIssues.length === 1 ? "was" : "were"} found.`
+      : `${pluralize(
+          allConfigIssues.length,
+          "requester config",
+          "requester configs",
+        )} couldn't be parsed or validated.`;
 
     return [
       heading(3, text("Config issues")),
-      gfmAlert(
-        "WARNING",
-        paragraph(
-          text(`${requesterConfigCount} couldn't be parsed or validated.`),
-        ),
-      ),
+      gfmAlert("WARNING", paragraph(text(warningText))),
       table(
         ["left", "left", "left"],
         [[], [text("Requester")], [text("Reason")]],
@@ -179,7 +232,19 @@ export function renderSummary(
     ];
   }
 
+  function configIssuesHaveUnresolved(): boolean {
+    for (const configIssue of allConfigIssues) {
+      if (configIssue.type === "unresolved") return true;
+    }
+
+    return false;
+  }
+
   function configIssueRow(configIssue: ConfigIssue): TableCell["children"][] {
+    if (configIssue.type === "unresolved") {
+      return unresolvedConfigIssueRow(configIssue);
+    }
+
     const { discovered, error } = configIssue;
 
     addAccountOrRepoDef(discovered.requester);
@@ -193,6 +258,30 @@ export function renderSummary(
           addConfigDef(discovered),
           text(configIssueReason(error)),
         ),
+      ],
+    ];
+  }
+
+  function unresolvedConfigIssueRow({
+    discovered,
+    secretName,
+    record,
+  }: Extract<ConfigIssue, { type: "unresolved" }>): TableCell["children"][] {
+    addAccountOrRepoDef(discovered.requester);
+
+    return [
+      [text(FAIL_ICON)],
+      [accountOrRepoLinkRef(discovered.requester)],
+      [
+        linkReference(
+          "full",
+          addConfigDef(discovered),
+          text("Unresolved pattern"),
+        ),
+        text(": Secret "),
+        inlineCode(secretName),
+        text(", "),
+        ...unresolvedPatternMdast(record),
       ],
     ];
   }
@@ -524,7 +613,15 @@ export function renderSummary(
   }
 }
 
-type ConfigIssue = {
-  discovered: DiscoveredRequester;
-  error: Error;
-};
+type ConfigIssue =
+  | {
+      type: "error";
+      discovered: DiscoveredRequester;
+      error: Error;
+    }
+  | {
+      type: "unresolved";
+      discovered: DiscoveredRequester;
+      secretName: string;
+      record: UnresolvedPattern;
+    };

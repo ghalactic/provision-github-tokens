@@ -25,6 +25,7 @@ export function createTestProvisionRequest(
         "private",
       ),
     ],
+    unresolvedPatterns: [],
     ...result,
   };
 }
