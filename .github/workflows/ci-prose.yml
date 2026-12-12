@@ -16,10 +16,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          install_args: vale
+
       - name: Vale
         uses: vale-cli/vale-action@v3
         with:
-          version: 3.30.0
+          version: none
           reporter: github-check
           fail_on_error: "true"
           # https://github.com/reviewdog/reviewdog/pull/2865
