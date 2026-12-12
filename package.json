@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@octokit/openapi": "^24.0.0",
-    "@octokit/openapi-types": "^29.0.0",
+    "@octokit/openapi-types": "^30.0.0",
     "@octokit/types": "^18.0.0",
     "@types/json-schema": "^7.0.15",
     "@types/mdast": "^4.0.4",
