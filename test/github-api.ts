@@ -147,7 +147,7 @@ export function createTestInstallation(
     suspended_by: null,
     suspended_at: null,
     target_type: account.type,
-    target_id: account.id as number,
+    target_id: account.id,
     account: { ...sampleInstallation.account, ...account },
   };
 }
