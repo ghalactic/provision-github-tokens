@@ -260,7 +260,7 @@ importers:
         version: 5.0.7
       openapi-sampler:
         specifier: ^1.7.2
-        version: 1.7.12
+        version: 1.8.0
       oxfmt:
         specifier: ^0.83.0
         version: 0.83.0
@@ -1561,8 +1561,8 @@ packages:
     resolution: {integrity: sha512-eXwMd2YynKrm6o6nxYvLnlX2pU85Y8fWpilU0udHwMqDymuz/o+0SGFgZYubceYUeuBf4MZjK23m4NMbCU8y4w==}
     engines: {node: '>= 20'}
 
-  openapi-sampler@1.7.12:
-    resolution: {integrity: sha512-NNEfVJyv9z9Zx6d/rncnj6G4wyrgc5csAlc7cYx/uu0zRgD3uAc1V/H3gB9293NC51EJp7F+Ttt4qbUA4PYfLg==}
+  openapi-sampler@1.8.0:
+    resolution: {integrity: sha512-xM5u/cvs4KNhhq/uFgd70IEV4b1EB0DRiqKJNONi4s2L/EIBpVEl4+Ub0PN8Irhf6KudrW9r0ou8cW6eqHrmPg==}
 
   oxfmt@0.83.0:
     resolution: {integrity: sha512-adO1lpcbDm74FxJyBCbVUmYGP7I2mNYk+7nph3lcKVgmRklELS3x2dXVB0Os/tVN3DxY/13bWqGaXxRcKismSA==}
@@ -2944,7 +2944,7 @@ snapshots:
       '@octokit/types': 18.0.0
       '@octokit/webhooks': 14.3.0
 
-  openapi-sampler@1.7.12:
+  openapi-sampler@1.8.0:
     dependencies:
       '@types/json-schema': 7.0.15
       fast-xml-parser: 5.12.1
